@@ -1,0 +1,266 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+.public-light {
+    --ed-bg: #EAEEF2;
+    --ed-surface: #F5F6F8;
+    --ed-surface-alt: #E2E7EC;
+    --ed-card: #FCFDFF;
+    --ed-border: #CBD3DC;
+    --ed-text: #131A22;
+    --ed-text-2: #435160;
+    --ed-muted: #637180;
+    --ed-accent: #9E7000;
+    --ed-accent-bg: #F4C430;
+    --ed-accent-hover: #E5B520;
+    --ed-steel: #435160;
+    --ed-grid: rgba(19, 26, 34, 0.065);
+}
+
+.dark-editorial {
+    --ed-bg: #0B0D0E;
+    --ed-surface: #14171A;
+    --ed-surface-alt: #14171A;
+    --ed-card: #1B1F23;
+    --ed-border: #2A3036;
+    --ed-text: #F3F4F1;
+    --ed-text-2: #A1A8AE;
+    --ed-muted: #707880;
+    --ed-accent: #F4C430;
+    --ed-accent-bg: #F4C430;
+    --ed-accent-hover: #E5B520;
+    --ed-steel: #8FA3B0;
+    --ed-grid: rgba(42, 48, 54, 0.28);
+}
+
+@layer base {
+    html {
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: var(--ed-bg);
+        color: var(--ed-text);
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+        letter-spacing: -0.025em;
+    }
+}
+
+.font-editorial,
+.font-display {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.03em;
+}
+
+.font-label {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.bg-midnight-hero,
+.bg-school-hero {
+    background-color: #161B22;
+    color: #F3F4F1;
+}
+
+.bg-editorial-grid {
+    background-color: var(--ed-bg);
+    background-image:
+        linear-gradient(to right, var(--ed-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--ed-grid) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+   PUBLIC LIGHT MODE (.public-light) — Crisp White Swiss Editorial
+   ========================================================================= */
+.public-light {
+    background-color: #EAEEF2;
+    color: #131A22;
+}
+
+.public-light .text-sage-900,
+.public-light .text-sage-800 {
+    color: #131A22;
+}
+
+.public-light .text-sage-700,
+.public-light .text-sage-600 {
+    color: #9E7000;
+}
+
+.public-light .bg-sage-50,
+.public-light .bg-sage-100 {
+    background-color: #E2E7EC;
+}
+
+.public-light .border-sage-200 {
+    border-color: #CBD3DC;
+}
+
+/* =========================================================================
+   PUBLIC DARK MODE (.dark-editorial) — Obsidian & Official OSIS Gold
+   ========================================================================= */
+.dark-editorial {
+    background-color: #0B0D0E;
+    color: #F3F4F1;
+}
+
+.dark-editorial .bg-white,
+.dark-editorial .bg-slate-50,
+.dark-editorial .bg-\[\#F7F8FA\],
+.dark-editorial .bg-\[\#F4F1EA\],
+.dark-editorial .bg-\[\#F4F4F1\],
+.dark-editorial .bg-\[\#E2E6E8\],
+.dark-editorial .bg-\[\#DCE3EA\],
+.dark-editorial .bg-\[\#E7ECF1\] {
+    background-color: #14171A;
+}
+
+.dark-editorial .bg-slate-100,
+.dark-editorial .bg-sage-50,
+.dark-editorial .bg-sage-100,
+.dark-editorial .bg-blue-50,
+.dark-editorial .bg-emerald-50,
+.dark-editorial .bg-amber-50,
+.dark-editorial .bg-indigo-50,
+.dark-editorial .bg-rose-50,
+.dark-editorial .bg-sky-50,
+.dark-editorial .bg-stone-100 {
+    background-color: #1B1F23;
+}
+
+.dark-editorial .bg-sage-600 {
+    background-color: #F4C430;
+    color: #0B0D0E;
+}
+
+.dark-editorial .bg-sage-600:hover,
+.dark-editorial .hover\:bg-sage-700:hover {
+    background-color: #E5B520;
+    color: #0B0D0E;
+}
+
+.dark-editorial .bg-\[\#26354B\],
+.dark-editorial .bg-\[\#34465B\] {
+    background-color: #14171A;
+}
+
+.dark-editorial .text-slate-900,
+.dark-editorial .text-slate-800,
+.dark-editorial .text-sage-900,
+.dark-editorial .text-sage-800,
+.dark-editorial .text-\[\#202A32\],
+.dark-editorial .text-\[\#26354B\],
+.dark-editorial .text-\[\#293746\],
+.dark-editorial .text-\[\#1D2939\] {
+    color: #F3F4F1;
+}
+
+.dark-editorial .text-slate-700,
+.dark-editorial .text-slate-600,
+.dark-editorial .text-\[\#34465B\],
+.dark-editorial .text-\[\#354858\],
+.dark-editorial .text-\[\#52677A\] {
+    color: #A1A8AE;
+}
+
+.dark-editorial .text-slate-500,
+.dark-editorial .text-slate-400,
+.dark-editorial .text-\[\#647482\],
+.dark-editorial .text-\[\#6B7A8C\],
+.dark-editorial .text-\[\#718096\] {
+    color: #707880;
+}
+
+.dark-editorial .text-blue-700,
+.dark-editorial .text-blue-600,
+.dark-editorial .text-sage-700,
+.dark-editorial .text-sage-600,
+.dark-editorial .text-\[\#607D9B\],
+.dark-editorial .text-\[\#71899D\] {
+    color: #F4C430;
+}
+
+.dark-editorial .text-emerald-700,
+.dark-editorial .text-emerald-800 {
+    color: #6EE7B7;
+}
+
+.dark-editorial .text-amber-700,
+.dark-editorial .text-amber-800 {
+    color: #F4C430;
+}
+
+.dark-editorial .text-rose-700,
+.dark-editorial .text-rose-800 {
+    color: #FDA4AF;
+}
+
+.dark-editorial .border-slate-200,
+.dark-editorial .border-slate-300,
+.dark-editorial .border-slate-100,
+.dark-editorial .border-\[\#CFD8E2\],
+.dark-editorial .border-\[\#DCE3EA\],
+.dark-editorial .border-\[\#C7C6BF\],
+.dark-editorial .border-\[\#C9D3DE\],
+.dark-editorial .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+.dark-editorial .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #2A3036;
+}
+
+/* =========================================================================
+   CLEAN LIGHT / WHITE ADMIN CONSOLE (.admin-light)
+   ========================================================================= */
+.admin-light {
+    background-color: #EEF2F6;
+    color: #131A22;
+}
+
+.admin-light h1,
+.admin-light h2,
+.admin-light h3,
+.admin-light h4,
+.admin-light h5,
+.admin-light h6 {
+    color: #0F172A;
+}
+
+.admin-light .text-sage-900,
+.admin-light .text-sage-800 {
+    color: #0F172A;
+}
+
+.admin-light .text-sage-700,
+.admin-light .text-sage-600 {
+    color: #1D4ED8;
+}
+
+.admin-light .bg-sage-50,
+.admin-light .bg-sage-100 {
+    background-color: #EFF6FF;
+}
+
+.admin-light .border-sage-200 {
+    border-color: #BFDBFE;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

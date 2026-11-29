@@ -1,0 +1,46 @@
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+# Keamanan: blokir dump database, arsip backup, dan kunci privat
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite-journal
+*.dump
+*.bak
+*.pem
+*.p12
+*.crt
+
+# Keamanan: data asli pengurus OSIS, email pribadi, & Guru BK tidak ikut ke GitHub
+/database/seeders/OsisCabinet2026Seeder.php
+/database/seeders/GuruBk2026Seeder.php
+
+# Panduan lokal AI
+/AGENTS.md
+/CLAUDE.md

@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /admin
+Disallow: /admin/
+Disallow: /ketua
+Disallow: /ketua/
+Disallow: /sekretaris
+Disallow: /sekretaris/
+Disallow: /bendahara
+Disallow: /bendahara/
+Disallow: /sekbid
+Disallow: /sekbid/
+Disallow: /bk
+Disallow: /bk/
+Disallow: /pembina
+Disallow: /pembina/
+
+Sitemap: /sitemap.xml
