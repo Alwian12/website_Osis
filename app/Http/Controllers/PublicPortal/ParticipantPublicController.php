@@ -94,12 +94,59 @@ class ParticipantPublicController extends Controller
             ];
         });
 
+        $trackedRegistration = null;
+        $regQuery = strtoupper(trim($request->string('reg')->toString()));
+        if ($regQuery !== '') {
+            $trackKey = 'public-reg-track:'.$request->ip();
+            if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($trackKey, 20)) {
+                $trackedRegistration = ['not_found' => true, 'query' => $regQuery, 'throttled' => true];
+            } else {
+                \Illuminate\Support\Facades\RateLimiter::hit($trackKey, 300);
+
+                $found = Participant::with(['competition:id,name,slug', 'competition.event:id,name'])
+                    ->where('registration_number', $regQuery)
+                    ->first([
+                        'id',
+                        'competition_id',
+                        'registration_number',
+                        'full_name',
+                        'class',
+                        'team_name',
+                        'verification_status',
+                        'public_visibility',
+                        'registered_at',
+                        'status_updated_at',
+                    ]);
+
+                if ($found) {
+                    $trackedRegistration = [
+                        'registration_number' => $found->registration_number,
+                        'full_name' => $found->full_name,
+                        'class' => $found->class,
+                        'team_name' => $found->team_name,
+                        'competition_name' => $found->competition?->name,
+                        'competition_slug' => $found->competition?->slug,
+                        'event_name' => $found->competition?->event?->name,
+                        'verification_status' => $found->verification_status,
+                        'public_visibility' => (bool) $found->public_visibility,
+                        'notes' => null,
+                        'registered_at' => $found->registered_at?->toIso8601String(),
+                        'status_updated_at' => $found->status_updated_at?->toIso8601String(),
+                    ];
+                } else {
+                    $trackedRegistration = ['not_found' => true, 'query' => $regQuery];
+                }
+            }
+        }
+
         return Inertia::render('public/Participants', [
             'participants' => $participants,
             'competitions' => $publishedCompetitions,
             'classRecap' => $classRecap,
             'lastUpdated' => $lastUpdated,
             'filters' => $request->only(['search', 'competition_id']),
+            'trackedRegistration' => $trackedRegistration,
+            'regQuery' => $regQuery,
         ]);
     }
 }

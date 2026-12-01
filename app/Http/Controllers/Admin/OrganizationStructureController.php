@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Division;
 use App\Models\OfficerProfile;
 use App\Models\OrganizationPeriod;
+use App\Models\SchoolLeader;
 use App\Services\ActivityLogger;
 use App\Services\ImageUploadService;
 use Illuminate\Http\RedirectResponse;
@@ -32,11 +33,14 @@ class OrganizationStructureController extends Controller
             ->orderBy('full_name')
             ->get();
 
+        $schoolLeaders = SchoolLeader::orderBy('sort_order')->orderBy('id')->get();
+
         return Inertia::render('admin/OrganizationStructure', [
             'periods' => $periods,
             'selectedPeriodId' => $selectedPeriodId,
             'divisions' => $divisions,
             'officers' => $officers,
+            'schoolLeaders' => $schoolLeaders,
         ]);
     }
 
@@ -156,6 +160,76 @@ class OrganizationStructureController extends Controller
         });
 
         return back()->with('success', 'Periode kepengurusan berhasil ditambahkan.');
+    }
+
+    public function storeLeader(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'tier_label' => ['required', 'string', 'max:120'],
+            'role_title' => ['required', 'string', 'max:120'],
+            'full_name' => ['required', 'string', 'max:255'],
+            'unit' => ['nullable', 'string', 'max:180'],
+            'quote' => ['nullable', 'string', 'max:600'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:25600'],
+        ]);
+
+        if ($request->hasFile('photo')) {
+            $validated['photo'] = ImageUploadService::storeOptimized($request->file('photo'), 'leaders', 800);
+        }
+
+        $leader = SchoolLeader::create([
+            ...$validated,
+            'role_key' => Str::slug($validated['role_title'], '_').'_'.Str::lower(Str::random(4)),
+            'sort_order' => $validated['sort_order'] ?? ((SchoolLeader::max('sort_order') ?? 0) + 1),
+            'is_active' => $validated['is_active'] ?? true,
+        ]);
+
+        ActivityLogger::log('structure.leader_created', "Menambahkan pimpinan sekolah \"{$leader->full_name}\" ({$leader->role_title})", $leader);
+
+        return back()->with('success', 'Data pimpinan/pembina sekolah berhasil ditambahkan.');
+    }
+
+    public function updateLeader(Request $request, SchoolLeader $schoolLeader): RedirectResponse
+    {
+        $validated = $request->validate([
+            'tier_label' => ['required', 'string', 'max:120'],
+            'role_title' => ['required', 'string', 'max:120'],
+            'full_name' => ['required', 'string', 'max:255'],
+            'unit' => ['nullable', 'string', 'max:180'],
+            'quote' => ['nullable', 'string', 'max:600'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:25600'],
+        ]);
+
+        if ($request->hasFile('photo')) {
+            if ($schoolLeader->photo && ! str_starts_with($schoolLeader->photo, '/images/')) {
+                Storage::disk('public')->delete($schoolLeader->photo);
+            }
+            $validated['photo'] = ImageUploadService::storeOptimized($request->file('photo'), 'leaders', 800);
+        } else {
+            unset($validated['photo']);
+        }
+
+        $schoolLeader->update($validated);
+        ActivityLogger::log('structure.leader_updated', "Memperbarui pimpinan sekolah \"{$schoolLeader->full_name}\" ({$schoolLeader->role_title})", $schoolLeader);
+
+        return back()->with('success', 'Data pimpinan/pembina sekolah diperbarui.');
+    }
+
+    public function destroyLeader(SchoolLeader $schoolLeader): RedirectResponse
+    {
+        $name = $schoolLeader->full_name;
+        if ($schoolLeader->photo && ! str_starts_with($schoolLeader->photo, '/images/')) {
+            Storage::disk('public')->delete($schoolLeader->photo);
+        }
+        $schoolLeader->delete();
+
+        ActivityLogger::log('structure.leader_deleted', "Menghapus pimpinan sekolah \"{$name}\"");
+
+        return back()->with('success', 'Data pimpinan/pembina sekolah dihapus.');
     }
 }
 

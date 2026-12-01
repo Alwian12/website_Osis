@@ -27,6 +27,8 @@ interface GalleryRow {
     image_path: string;
     activity_date?: string | null;
     is_public: boolean;
+    uploaded_by?: number | null;
+    uploader?: { id: number; name: string } | null;
     period?: { name: string } | null;
 }
 
@@ -40,10 +42,19 @@ export default function AdminGalleries({
     events: Array<{ id: number; name: string }>;
 }) {
     const { props } = usePage<SharedPageProps>();
-    const canManage = hasPermission(props.auth?.admin, 'galleries.manage');
-    const canApprove = canManageSecretariat(props.auth?.admin);
-    const isSekbid =
-        props.auth?.admin?.role === 'ketua_bidang' || props.auth?.admin?.role === 'anggota_bidang';
+    const admin = props.auth?.admin;
+    const canManage = hasPermission(admin, 'galleries.manage');
+    const canApprove = canManageSecretariat(admin);
+    const isKetuaBidang = admin?.role === 'ketua_bidang';
+    const isSekbid = isKetuaBidang || admin?.role === 'anggota_bidang';
+
+    const canDeleteItem = (g: GalleryRow) => {
+        if (!canManage) return false;
+        if (canApprove) return true;
+        if (g.is_public) return false;
+        if (isKetuaBidang) return true;
+        return g.uploaded_by === admin?.id;
+    };
 
     const [modalOpen, setModalOpen] = useState(false);
     const [deleting, setDeleting] = useState<GalleryRow | null>(null);
@@ -131,7 +142,7 @@ export default function AdminGalleries({
                                             {g.is_public ? 'Tayang Publik' : 'Menunggu ACC'}
                                         </span>
                                     </div>
-                                    {canManage && (
+                                    {canDeleteItem(g) && (
                                         <Button
                                             size="sm"
                                             variant="ghost"
@@ -148,6 +159,7 @@ export default function AdminGalleries({
                                 )}
                                 <p className="mt-2 text-[11px] text-[#718096]">
                                     {formatDate(g.activity_date)} {g.period ? `• ${g.period.name}` : ''}
+                                    {g.uploader?.name ? ` • Oleh ${g.uploader.name}` : ''}
                                 </p>
                                 {canApprove && !g.is_public && (
                                     <div className="mt-3 border-t border-[#DCE3EA] pt-3">

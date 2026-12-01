@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Plus, Pencil, Trash2, Users, Camera, Search } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, Camera, Search, Crown } from 'lucide-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
     Button,
@@ -17,6 +17,7 @@ import {
 import { SharedPageProps } from '@/types';
 import { hasPermission } from '@/lib/permissions';
 import { storageUrl } from '@/lib/utils';
+import { resolveLeaderPhoto, SchoolLeaderItem } from '@/lib/schoolLeadership';
 
 interface Period {
     id: number;
@@ -50,25 +51,132 @@ export default function AdminOrganizationStructure({
     selectedPeriodId,
     divisions,
     officers,
+    schoolLeaders = [],
 }: {
     periods: Period[];
     selectedPeriodId?: number | null;
     divisions: Division[];
     officers: Officer[];
+    schoolLeaders?: SchoolLeaderItem[];
 }) {
     const { props } = usePage<SharedPageProps>();
     const canManage = hasPermission(props.auth?.admin, 'organization.manage');
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
 
     const [officerModal, setOfficerModal] = useState(false);
     const [divisionModal, setDivisionModal] = useState(false);
     const [periodModal, setPeriodModal] = useState(false);
+    const [leaderModal, setLeaderModal] = useState(false);
     const [editing, setEditing] = useState<Officer | null>(null);
     const [deleting, setDeleting] = useState<Officer | null>(null);
+    const [editingLeader, setEditingLeader] = useState<SchoolLeaderItem | null>(null);
+    const [deletingLeader, setDeletingLeader] = useState<SchoolLeaderItem | null>(null);
+    const [uploadingLeaderId, setUploadingLeaderId] = useState<number | null>(null);
+    const quickLeaderPhotoInputRef = useRef<HTMLInputElement | null>(null);
+    const quickLeaderPhotoTargetRef = useRef<SchoolLeaderItem | null>(null);
     const [divisionFilter, setDivisionFilter] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [uploadingId, setUploadingId] = useState<number | null>(null);
     const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
     const quickPhotoTargetRef = useRef<Officer | null>(null);
+
+    const leaderForm = useForm<{
+        tier_label: string;
+        role_title: string;
+        full_name: string;
+        unit: string;
+        quote: string;
+        sort_order: number;
+        is_active: boolean;
+        photo: File | null;
+    }>({
+        tier_label: 'Pembina Organisasi',
+        role_title: '',
+        full_name: '',
+        unit: '',
+        quote: '',
+        sort_order: schoolLeaders.length + 1,
+        is_active: true,
+        photo: null,
+    });
+
+    const openCreateLeader = () => {
+        setEditingLeader(null);
+        leaderForm.setData({
+            tier_label: 'Pembina Organisasi',
+            role_title: '',
+            full_name: '',
+            unit: 'SMK Negeri 1 Air Putih',
+            quote: '',
+            sort_order: schoolLeaders.length + 1,
+            is_active: true,
+            photo: null,
+        });
+        leaderForm.clearErrors();
+        setLeaderModal(true);
+    };
+
+    const openEditLeader = (l: SchoolLeaderItem) => {
+        setEditingLeader(l);
+        leaderForm.setData({
+            tier_label: l.tier_label,
+            role_title: l.role_title,
+            full_name: l.full_name,
+            unit: l.unit || '',
+            quote: l.quote || '',
+            sort_order: l.sort_order ?? 1,
+            is_active: l.is_active ?? true,
+            photo: null,
+        });
+        leaderForm.clearErrors();
+        setLeaderModal(true);
+    };
+
+    const submitLeader = (e: React.FormEvent) => {
+        e.preventDefault();
+        const url = editingLeader?.id
+            ? `${portalBase}/struktur-pengurus/pimpinan/${editingLeader.id}`
+            : `${portalBase}/struktur-pengurus/pimpinan`;
+        leaderForm.post(url, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => setLeaderModal(false),
+        });
+    };
+
+    const triggerQuickLeaderPhoto = (l: SchoolLeaderItem) => {
+        quickLeaderPhotoTargetRef.current = l;
+        if (quickLeaderPhotoInputRef.current) {
+            quickLeaderPhotoInputRef.current.value = '';
+            quickLeaderPhotoInputRef.current.click();
+        }
+    };
+
+    const handleQuickLeaderPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        const target = quickLeaderPhotoTargetRef.current;
+        if (!file || !target?.id) return;
+
+        setUploadingLeaderId(target.id);
+        router.post(
+            `${portalBase}/struktur-pengurus/pimpinan/${target.id}`,
+            {
+                tier_label: target.tier_label,
+                role_title: target.role_title,
+                full_name: target.full_name,
+                unit: target.unit || '',
+                quote: target.quote || '',
+                sort_order: target.sort_order ?? 1,
+                is_active: target.is_active ? 1 : 0,
+                photo: file,
+            },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onFinish: () => setUploadingLeaderId(null),
+            }
+        );
+    };
 
     const filteredOfficers = useMemo(() => {
         return officers.filter((o) => {
@@ -223,6 +331,116 @@ export default function AdminOrganizationStructure({
                 className="hidden"
                 onChange={handleQuickPhotoChange}
             />
+            <input
+                ref={quickLeaderPhotoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleQuickLeaderPhotoChange}
+            />
+
+            {/* Bagian Pimpinan & Pembina Sekolah (Kepsek, Kesiswaan, Pembina OSIS) */}
+            <Card className="mb-8 border-amber-200/80 bg-gradient-to-br from-amber-50/40 via-white to-white p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE3EA] pb-3.5">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <Crown className="h-4.5 w-4.5 text-amber-600" />
+                            <h2 className="text-base font-bold text-[#26354B]">
+                                Pimpinan &amp; Pembina Sekolah
+                            </h2>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                                {schoolLeaders.length} Pejabat
+                            </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#64748B]">
+                            Tampil otomatis di Beranda dan puncak bagan Struktur Organisasi (tidak masuk daftar Uang Kas / presensi rapat siswa). Admin &amp; Sekretaris dapat memperbarui foto, nama, jabatan, dan sambutan kapan saja.
+                        </p>
+                    </div>
+                    {canManage && (
+                        <Button size="sm" variant="outline" onClick={openCreateLeader}>
+                            <Plus className="h-3.5 w-3.5" /> Tambah Pimpinan
+                        </Button>
+                    )}
+                </div>
+
+                {schoolLeaders.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[#64748B]">
+                        Belum ada data pimpinan/pembina sekolah. Klik &quot;Tambah Pimpinan&quot; untuk menambahkan.
+                    </p>
+                ) : (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        {schoolLeaders.map((l, idx) => {
+                            const leaderPhoto = resolveLeaderPhoto(l.photo);
+                            return (
+                                <div
+                                    key={l.id ?? idx}
+                                    className="flex flex-col justify-between rounded-xl border border-[#DCE3EA] bg-white p-4 shadow-sm"
+                                >
+                                    <div className="flex items-start gap-3.5">
+                                        {leaderPhoto ? (
+                                            <img
+                                                src={leaderPhoto}
+                                                alt={l.full_name}
+                                                className="h-16 w-12 shrink-0 rounded-lg object-cover object-top ring-1 ring-[#CFD8E2]"
+                                            />
+                                        ) : (
+                                            <div className="flex h-16 w-12 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                                                <Crown className="h-5 w-5" />
+                                            </div>
+                                        )}
+                                        <div className="min-w-0 flex-1">
+                                            <span className="inline-block rounded-full bg-[#1E3A5F]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1E3A5F]">
+                                                #{l.sort_order ?? idx + 1} · {l.role_title}
+                                            </span>
+                                            <p className="mt-1 text-sm font-bold leading-snug text-[#26354B]">
+                                                {l.full_name}
+                                            </p>
+                                            <p className="text-[11px] font-medium text-sage-700">{l.tier_label}</p>
+                                            {l.unit && <p className="mt-0.5 text-[11px] text-[#64748B]">{l.unit}</p>}
+                                        </div>
+                                    </div>
+                                    {l.quote && (
+                                        <p className="mt-2.5 line-clamp-2 text-[11px] italic text-[#475569]">
+                                            “{l.quote}”
+                                        </p>
+                                    )}
+                                    {canManage && l.id && (
+                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7ECF1] pt-3">
+                                            <button
+                                                type="button"
+                                                disabled={uploadingLeaderId === l.id}
+                                                onClick={() => triggerQuickLeaderPhoto(l)}
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFD8E2] bg-[#F7F8FA] px-2.5 py-1 text-[11px] font-semibold text-[#26354B] transition hover:border-sage-400 hover:bg-sage-50 disabled:opacity-50"
+                                            >
+                                                <Camera className="h-3.5 w-3.5 text-sage-600" />
+                                                {uploadingLeaderId === l.id ? 'Mengunggah...' : 'Ganti Foto'}
+                                            </button>
+                                            <div className="flex items-center gap-1">
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    aria-label={`Edit ${l.full_name}`}
+                                                    onClick={() => openEditLeader(l)}
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    aria-label={`Hapus ${l.full_name}`}
+                                                    onClick={() => setDeletingLeader(l)}
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </Card>
 
             <div className="mb-6 flex flex-wrap items-center gap-3">
                 <Select
@@ -563,12 +781,132 @@ export default function AdminOrganizationStructure({
                 onClose={() => setDeleting(null)}
                 onConfirm={() => {
                     if (!deleting) return;
-                    router.delete(`/admin/struktur-pengurus/pengurus/${deleting.id}`, {
+                    router.delete(`${portalBase}/struktur-pengurus/pengurus/${deleting.id}`, {
                         onFinish: () => setDeleting(null),
                     });
                 }}
                 title="Hapus Pengurus?"
                 description={`Data pengurus "${deleting?.full_name}" akan dihapus dari struktur organisasi.`}
+                confirmLabel="Ya, Hapus"
+            />
+
+            <Modal
+                open={leaderModal}
+                onClose={() => setLeaderModal(false)}
+                title={editingLeader ? 'Edit Pimpinan / Pembina Sekolah' : 'Tambah Pimpinan / Pembina Sekolah'}
+            >
+                <form onSubmit={submitLeader} className="space-y-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <Label htmlFor="leader_role_title">Jabatan Singkat *</Label>
+                            <Input
+                                id="leader_role_title"
+                                value={leaderForm.data.role_title}
+                                onChange={(e) => leaderForm.setData('role_title', e.target.value)}
+                                placeholder="Kepala Sekolah / Waka Kesiswaan / Pembina OSIS"
+                                required
+                            />
+                            <FieldError message={leaderForm.errors.role_title} />
+                        </div>
+                        <div>
+                            <Label htmlFor="leader_tier_label">Label Peran di Bagan *</Label>
+                            <Input
+                                id="leader_tier_label"
+                                value={leaderForm.data.tier_label}
+                                onChange={(e) => leaderForm.setData('tier_label', e.target.value)}
+                                placeholder="Pelindung & Penanggung Jawab"
+                                required
+                            />
+                            <FieldError message={leaderForm.errors.tier_label} />
+                        </div>
+                    </div>
+                    <div>
+                        <Label htmlFor="leader_full_name">Nama Lengkap &amp; Gelar *</Label>
+                        <Input
+                            id="leader_full_name"
+                            value={leaderForm.data.full_name}
+                            onChange={(e) => leaderForm.setData('full_name', e.target.value)}
+                            placeholder="Nama Lengkap, S.Kom, M.Pd"
+                            required
+                        />
+                        <FieldError message={leaderForm.errors.full_name} />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                            <Label htmlFor="leader_unit">Unit / Keterangan Jabatan</Label>
+                            <Input
+                                id="leader_unit"
+                                value={leaderForm.data.unit}
+                                onChange={(e) => leaderForm.setData('unit', e.target.value)}
+                                placeholder="Kepala SMK Negeri 1 Air Putih"
+                            />
+                            <FieldError message={leaderForm.errors.unit} />
+                        </div>
+                        <div>
+                            <Label htmlFor="leader_sort">Urutan (#1 = Puncak)</Label>
+                            <Input
+                                id="leader_sort"
+                                type="number"
+                                min={1}
+                                value={leaderForm.data.sort_order}
+                                onChange={(e) => leaderForm.setData('sort_order', Number(e.target.value))}
+                            />
+                            <FieldError message={leaderForm.errors.sort_order} />
+                        </div>
+                    </div>
+                    <div>
+                        <Label htmlFor="leader_quote">Kutipan Sambutan / Arahan (Beranda)</Label>
+                        <Textarea
+                            id="leader_quote"
+                            rows={2}
+                            value={leaderForm.data.quote}
+                            onChange={(e) => leaderForm.setData('quote', e.target.value)}
+                            placeholder="Sambutan singkat 1-2 kalimat..."
+                        />
+                        <FieldError message={leaderForm.errors.quote} />
+                    </div>
+                    <div>
+                        <Label htmlFor="leader_photo">Foto Resmi (Otomatis Kompres WebP)</Label>
+                        <Input
+                            id="leader_photo"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={(e) => leaderForm.setData('photo', e.target.files?.[0] || null)}
+                        />
+                        <FieldError message={leaderForm.errors.photo} />
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-[#26354B]">
+                        <input
+                            type="checkbox"
+                            checked={leaderForm.data.is_active}
+                            onChange={(e) => leaderForm.setData('is_active', e.target.checked)}
+                            className="h-4 w-4 rounded border-[#C9D3DE] text-sage-600"
+                        />
+                        Tampilkan di halaman publik (Beranda &amp; Struktur)
+                    </label>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" onClick={() => setLeaderModal(false)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" disabled={leaderForm.processing}>
+                            {leaderForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            <ConfirmDialog
+                open={Boolean(deletingLeader)}
+                onClose={() => setDeletingLeader(null)}
+                onConfirm={() => {
+                    if (!deletingLeader?.id) return;
+                    router.delete(`${portalBase}/struktur-pengurus/pimpinan/${deletingLeader.id}`, {
+                        preserveScroll: true,
+                        onFinish: () => setDeletingLeader(null),
+                    });
+                }}
+                title="Hapus Pimpinan / Pembina?"
+                description={`Data "${deletingLeader?.full_name}" (${deletingLeader?.role_title}) akan dihapus dari halaman Beranda dan Struktur Organisasi.`}
                 confirmLabel="Ya, Hapus"
             />
         </AdminLayout>

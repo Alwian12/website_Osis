@@ -53,6 +53,8 @@ class AspirationPublicController extends Controller
             'ip_hash' => hash('sha256', (string) $request->ip().config('app.key')),
         ]);
 
+        \Illuminate\Support\Facades\Cache::forget('osis_badges_global_v1');
+
         return back()->with('success', "Aspirasi berhasil dikirim dengan kode referensi {$code}. Terima kasih atas partisipasi Anda!");
     }
 }

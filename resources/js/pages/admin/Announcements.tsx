@@ -134,9 +134,11 @@ export default function AdminAnnouncements({
                     title="Belum ada pengumuman"
                     description="Buat pengumuman resmi terkait jadwal technical meeting, perubahan informasi, atau pengingat pendaftaran."
                     action={
-                        <Button onClick={openCreate}>
-                            <Plus className="h-4 w-4" /> Buat Pengumuman
-                        </Button>
+                        canManage ? (
+                            <Button onClick={openCreate}>
+                                <Plus className="h-4 w-4" /> Buat Pengumuman
+                            </Button>
+                        ) : undefined
                     }
                 />
             ) : (

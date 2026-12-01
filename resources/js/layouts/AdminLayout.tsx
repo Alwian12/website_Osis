@@ -31,6 +31,9 @@ import {
     ClipboardList,
     MessageSquareText,
     ShieldAlert,
+    Wallet,
+    Vote,
+    Sparkles,
 } from 'lucide-react';
 import { SharedPageProps } from '@/types';
 import { cn } from '@/lib/utils';
@@ -71,7 +74,9 @@ const SEKBID_SIDEBAR_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         items: [
             { label: 'Dashboard Sekbid', path: '/dashboard', icon: LayoutDashboard },
             { label: 'Program Kerja Sekbid', path: '/program-kerja', icon: Briefcase },
+            { label: 'Draf Berita & Liputan', path: '/berita', icon: Newspaper, permission: 'articles.view' },
             { label: 'Bukti Dokumentasi', path: '/dokumentasi', icon: ImageIcon },
+            { label: 'Transparansi Kas OSIS', path: '/keuangan', icon: Wallet, permission: 'finance.view' },
             { label: 'Profil, Hobi & Foto', path: '/pengaturan', icon: Settings },
         ],
     },
@@ -91,6 +96,12 @@ const SIDEBAR_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         ],
     },
     {
+        title: 'KEUANGAN',
+        items: [
+            { label: 'Keuangan & Kas OSIS', path: '/keuangan', icon: Wallet, permission: 'finance.view' },
+        ],
+    },
+    {
         title: 'ORGANISASI',
         items: [
             { label: 'Profil & AD/ART', path: '/profil-osis', icon: Building2, permission: 'organization.view' },
@@ -105,6 +116,8 @@ const SIDEBAR_GROUPS: Array<{ title: string; items: NavItem[] }> = [
             { label: 'Kegiatan OSIS', path: '/kegiatan', icon: CalendarRange, permission: 'secretariat.view' },
             { label: 'Cabang Lomba', path: '/lomba', icon: Trophy, permission: 'secretariat.view' },
             { label: 'Periode Pendaftaran', path: '/periode', icon: Clock, permission: 'secretariat.view' },
+            { label: 'Ekstrakurikuler', path: '/ekstrakurikuler', icon: Sparkles, permission: 'secretariat.view' },
+            { label: 'Polling Siswa', path: '/polling', icon: Vote, permission: 'secretariat.view' },
         ],
     },
     {
@@ -199,8 +212,6 @@ export default function AdminLayout({
     const isReadOnlyRole =
         admin?.role === 'ketua' ||
         admin?.role === 'wakil_ketua' ||
-        admin?.role === 'bendahara' ||
-        admin?.role === 'wakil_bendahara' ||
         admin?.role === 'pembina';
 
     const activeSidebarGroups = isBkRole
@@ -303,9 +314,20 @@ export default function AdminLayout({
                 icon: ImageIcon,
             });
         }
+        if (props.kasNotice?.status === 'unpaid' && hasPermission(admin, 'finance.view')) {
+            items.push({
+                key: 'kas_unpaid',
+                label: `Iuran Kas ${props.kasNotice.month_label} Belum Lunas`,
+                description: `Setor ke ${props.kasNotice.bendahara_name} • Cek transparansi kas`,
+                count: 1,
+                href: `${portalBase}/keuangan`,
+                tone: 'amber',
+                icon: Wallet,
+            });
+        }
 
         return items;
-    }, [props.badges, admin, portalBase, isBkRole, isSekbidRole]);
+    }, [props.badges, props.kasNotice, admin, portalBase, isBkRole, isSekbidRole]);
 
     const totalNotifications = useMemo(
         () => notificationItems.reduce((sum, item) => sum + item.count, 0),
@@ -434,7 +456,7 @@ export default function AdminLayout({
             )}
 
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+                <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
                     <div className="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
@@ -611,6 +633,44 @@ export default function AdminLayout({
                 </header>
 
                 <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+                    {props.kasNotice && props.kasNotice.status === 'unpaid' && (
+                        <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3.5 text-amber-950 shadow-xs sm:flex-row sm:items-center print:hidden">
+                            <div className="flex items-start gap-3">
+                                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700">
+                                    <AlertTriangle className="h-4 w-4" />
+                                </div>
+                                <div className="text-xs leading-relaxed">
+                                    <p className="font-bold text-amber-950">
+                                        Peringatan Transparansi Kas OSIS ({props.kasNotice.month_label}) — Status Anda: Belum Lunas (Rp{' '}
+                                        {props.kasNotice.amount.toLocaleString('id-ID')})
+                                        {props.kasNotice.overdue_count > 0
+                                            ? ` • +${props.kasNotice.overdue_count} bulan tunggakan`
+                                            : ''}
+                                    </p>
+                                    <p className="mt-0.5 text-amber-900/90">
+                                        Silakan serahkan iuran kas ke Bendahara OSIS (<strong>{props.kasNotice.bendahara_name}</strong>).
+                                        Saldo kas OSIS terbuka saat ini:{' '}
+                                        <strong className="font-mono">
+                                            Rp {props.kasNotice.balance.toLocaleString('id-ID')}
+                                        </strong>{' '}
+                                        <span className="text-amber-800/80">
+                                            (Masuk bulan ini: Rp {props.kasNotice.month_income.toLocaleString('id-ID')} • Keluar: Rp{' '}
+                                            {props.kasNotice.month_expense.toLocaleString('id-ID')})
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
+                            {hasPermission(admin, 'finance.view') && !url.startsWith(`${portalBase}/keuangan`) && (
+                                <Link
+                                    href={`${portalBase}/keuangan`}
+                                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-bold text-white transition hover:bg-amber-700"
+                                >
+                                    <Wallet className="h-3.5 w-3.5" />
+                                    Cek Transparansi Kas
+                                </Link>
+                            )}
+                        </div>
+                    )}
                     {children}
                 </main>
             </div>

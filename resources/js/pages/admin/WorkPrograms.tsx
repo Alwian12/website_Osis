@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Plus, Pencil, Trash2, Calendar, CheckCircle2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar, CheckCircle2, MessageSquareQuote } from 'lucide-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
     Button,
@@ -32,9 +32,19 @@ interface WorkProgramItem {
     status: 'planned' | 'in_progress' | 'completed' | 'postponed' | 'archived';
     is_featured: boolean;
     is_public: boolean;
+    pembina_status?: 'approved' | 'revision' | 'noted' | null;
+    pembina_note?: string | null;
+    pembina_reviewed_at?: string | null;
+    pembina_reviewer?: { id: number; name: string } | null;
     division?: { id: number; name: string } | null;
     period?: { id: number; name: string } | null;
 }
+
+const PEMBINA_STATUS_LABELS: Record<string, { label: string; style: string }> = {
+    approved: { label: 'Disetujui Pembina', style: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+    revision: { label: 'Arahan Revisi Pembina', style: 'border-amber-200 bg-amber-50 text-amber-800' },
+    noted: { label: 'Catatan Pembina', style: 'border-sky-200 bg-sky-50 text-sky-800' },
+};
 
 const STATUS_LABELS: Record<string, string> = {
     planned: 'Direncanakan',
@@ -54,12 +64,36 @@ export default function AdminWorkPrograms({
     divisions: Array<{ id: number; name: string }>;
 }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canManage = hasPermission(props.auth?.admin, 'programs.manage');
     const canApprove = canManageSecretariat(props.auth?.admin);
+    const canPembinaReview = hasPermission(props.auth?.admin, 'pembina.review');
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<WorkProgramItem | null>(null);
     const [deleting, setDeleting] = useState<WorkProgramItem | null>(null);
+    const [reviewing, setReviewing] = useState<WorkProgramItem | null>(null);
+
+    const reviewForm = useForm({
+        pembina_status: 'approved' as 'approved' | 'revision' | 'noted',
+        pembina_note: '',
+    });
+
+    const openReview = (p: WorkProgramItem) => {
+        setReviewing(p);
+        reviewForm.setData({
+            pembina_status: p.pembina_status || 'approved',
+            pembina_note: p.pembina_note || '',
+        });
+    };
+
+    const submitReview = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!reviewing) return;
+        reviewForm.patch(`${portalBase}/program-kerja/${reviewing.id}/disposisi`, {
+            onSuccess: () => setReviewing(null),
+        });
+    };
 
     const form = useForm({
         period_id: (periods.find((p) => p.is_current)?.id || periods[0]?.id || '') as number | string,
@@ -175,16 +209,35 @@ export default function AdminWorkPrograms({
                                         </span>
                                     )}
                                 </div>
+
+                                {p.pembina_status && (
+                                    <div
+                                        className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
+                                            PEMBINA_STATUS_LABELS[p.pembina_status]?.style || 'border-slate-200 bg-slate-50 text-slate-700'
+                                        }`}
+                                    >
+                                        <p className="font-bold">
+                                            {PEMBINA_STATUS_LABELS[p.pembina_status]?.label || 'Disposisi Pembina'}
+                                            {p.pembina_reviewer?.name ? ` • ${p.pembina_reviewer.name}` : ''}
+                                        </p>
+                                        {p.pembina_note && <p className="mt-0.5 whitespace-pre-line">{p.pembina_note}</p>}
+                                    </div>
+                                )}
                             </div>
 
-                            {(canManage || (canApprove && !p.is_public)) && (
+                            {(canManage || (canApprove && !p.is_public) || canPembinaReview) && (
                                 <div className="mt-4 flex flex-wrap justify-end gap-1.5 border-t border-[#DCE3EA] pt-3">
+                                    {canPembinaReview && (
+                                        <Button size="sm" variant="outline" onClick={() => openReview(p)}>
+                                            <MessageSquareQuote className="h-3.5 w-3.5" /> Disposisi Pembina
+                                        </Button>
+                                    )}
                                     {canApprove && !p.is_public && (
                                         <Button
                                             size="sm"
                                             className="bg-emerald-600 text-white hover:bg-emerald-700"
                                             onClick={() =>
-                                                router.patch(`/admin/program-kerja/${p.id}/approve`, {}, { preserveScroll: true })
+                                                router.patch(`${portalBase}/program-kerja/${p.id}/approve`, {}, { preserveScroll: true })
                                             }
                                         >
                                             <CheckCircle2 className="h-3.5 w-3.5" /> ACC &amp; Tayangkan
@@ -333,12 +386,55 @@ export default function AdminWorkPrograms({
                 </form>
             </Modal>
 
+            <Modal
+                open={Boolean(reviewing)}
+                onClose={() => setReviewing(null)}
+                title="Disposisi / Catatan Pembina OSIS"
+                description={reviewing?.name}
+            >
+                <form onSubmit={submitReview} className="space-y-4">
+                    <div>
+                        <Label>Status Disposisi</Label>
+                        <Select
+                            value={reviewForm.data.pembina_status}
+                            onChange={(e) =>
+                                reviewForm.setData(
+                                    'pembina_status',
+                                    e.target.value as 'approved' | 'revision' | 'noted'
+                                )
+                            }
+                        >
+                            <option value="approved">Disetujui Pembina</option>
+                            <option value="noted">Catatan / Arahan</option>
+                            <option value="revision">Perlu Revisi / Perbaikan</option>
+                        </Select>
+                    </div>
+                    <div>
+                        <Label>Catatan / Arahan Pembina</Label>
+                        <Textarea
+                            rows={4}
+                            value={reviewForm.data.pembina_note}
+                            onChange={(e) => reviewForm.setData('pembina_note', e.target.value)}
+                            placeholder="Tuliskan arahan resmi Pembina OSIS untuk program kerja ini..."
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+                        <Button variant="outline" onClick={() => setReviewing(null)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" disabled={reviewForm.processing}>
+                            {reviewForm.processing ? 'Menyimpan...' : 'Simpan Disposisi'}
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
             <ConfirmDialog
                 open={Boolean(deleting)}
                 onClose={() => setDeleting(null)}
                 onConfirm={() => {
                     if (!deleting) return;
-                    router.delete(`/admin/program-kerja/${deleting.id}`, { onFinish: () => setDeleting(null) });
+                    router.delete(`${portalBase}/program-kerja/${deleting.id}`, { onFinish: () => setDeleting(null) });
                 }}
                 title="Hapus Program Kerja?"
                 description={`Program kerja "${deleting?.name}" akan dihapus.`}

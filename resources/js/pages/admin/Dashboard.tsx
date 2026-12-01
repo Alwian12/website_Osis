@@ -1,6 +1,5 @@
 import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { motion } from 'framer-motion';
 import {
     CalendarRange,
     Trophy,
@@ -103,10 +102,10 @@ export default function Dashboard({
               }
             : isBendaharaTeam
               ? {
-                    pageTitle: 'Dashboard Pengawasan Bendahara OSIS',
-                    bannerTitle: 'Mode Pengawasan Bendahara OSIS',
+                    pageTitle: 'Dashboard Keuangan & Bendahara OSIS',
+                    bannerTitle: 'Mode Operasional Bendahara OSIS',
                     bannerDesc:
-                        'Pantau statistik kegiatan, program kerja, arsip dokumen, serta aktivitas organisasi secara transparan.',
+                        'Kelola Buku Kas OSIS, iuran kas bulanan pengurus, bukti nota, dan laporan keuangan transparan untuk Pembina & Ketua OSIS.',
                 }
               : {
                     pageTitle: 'Dashboard Pengawasan Ketua OSIS',
@@ -165,6 +164,13 @@ export default function Dashboard({
                         <ShieldAlert className="h-3.5 w-3.5" />
                         Laporan Perundungan{newBullyingCount > 0 ? ` (${newBullyingCount})` : ''}
                     </Link>
+                ) : isBendaharaTeam ? (
+                    <Link
+                        href={`${portalBase}/keuangan`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                    >
+                        Kelola Keuangan &amp; Kas <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
                 ) : (
                     <Link
                         href={`${portalBase}/peserta`}
@@ -178,11 +184,7 @@ export default function Dashboard({
             <Head title={dashboardMeta.pageTitle} />
 
             {/* Role Spotlight Banner */}
-            <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-sage-200/80 bg-gradient-to-r from-sage-50 via-white to-white p-5 sm:flex-row sm:items-center"
-            >
+            <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-sage-200/80 bg-gradient-to-r from-sage-50 via-white to-white p-5 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3.5">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage-600 text-white">
                         {isReadOnlyRole ? (
@@ -227,19 +229,14 @@ export default function Dashboard({
                         {isReadOnlyRole ? 'Lihat Activity Log' : 'Buat Pengumuman'}
                     </Link>
                 </div>
-            </motion.div>
+            </div>
 
             {/* KPI Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {kpiCards.map((card, i) => {
+                {kpiCards.map((card) => {
                     const Icon = card.icon;
                     return (
-                        <motion.div
-                            key={card.label}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.04 }}
-                        >
+                        <div key={card.label}>
                             <Card className="p-4">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-medium text-[#718096]">{card.label}</span>
@@ -252,7 +249,7 @@ export default function Dashboard({
                                 </p>
                                 <p className="mt-1 text-xs text-[#718096]">{card.sub}</p>
                             </Card>
-                        </motion.div>
+                        </div>
                     );
                 })}
             </div>

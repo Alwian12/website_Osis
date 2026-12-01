@@ -5,10 +5,13 @@ import {
     CheckCircle2,
     Download,
     Eye,
+    FileSpreadsheet,
     Lock,
+    Printer,
     Search,
     ShieldAlert,
     Trash2,
+    UserCheck,
 } from 'lucide-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
@@ -74,6 +77,7 @@ export default function AdminBullyingReports({
     categories,
     statuses,
     urgencies,
+    handlers,
     counts,
 }: {
     reports: Paginated<BullyingReportItem>;
@@ -81,6 +85,7 @@ export default function AdminBullyingReports({
     categories: string[];
     statuses: Record<string, string>;
     urgencies: Record<string, string>;
+    handlers: Array<{ id: number; name: string; role: string; position_title?: string | null }>;
     counts: { new: number; urgent: number; investigating: number; counseling: number; resolved: number };
 }) {
     const { props } = usePage<SharedPageProps>();
@@ -94,6 +99,7 @@ export default function AdminBullyingReports({
     const form = useForm({
         status: 'new',
         urgency: 'medium',
+        handled_by: '',
         bk_response: '',
         internal_notes: '',
     });
@@ -111,6 +117,7 @@ export default function AdminBullyingReports({
         form.setData({
             status: item.status,
             urgency: item.urgency,
+            handled_by: item.handler?.id ? String(item.handler.id) : String(props.auth.admin?.id || ''),
             bk_response: item.bk_response || '',
             internal_notes: item.internal_notes || '',
         });
@@ -126,6 +133,62 @@ export default function AdminBullyingReports({
         }).catch(() => {});
     };
 
+    const printCaseReport = (item: BullyingReportItem) => {
+        const escapeHtml = (s?: string | null) =>
+            (s || '-')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br/>');
+
+        const win = window.open('', '_blank', 'width=850,height=950');
+        if (!win) return;
+        win.document.write(`<!doctype html>
+<html lang="id"><head><meta charset="utf-8"/><title>Berita Acara Rahasia BK — ${escapeHtml(item.ticket_code)}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #111827; padding: 32px; line-height: 1.55; }
+  .kop { border-bottom: 3px double #111827; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+  .kop h1 { margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kop p { margin: 2px 0; font-size: 12px; color: #4B5563; }
+  .badge { display: inline-block; border: 1px solid #DC2626; color: #B91C1C; padding: 2px 8px; font-size: 11px; font-weight: bold; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+  th, td { border: 1px solid #D1D5DB; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { width: 28%; background: #F9FAFB; font-weight: bold; }
+  .box { border: 1px solid #D1D5DB; padding: 12px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
+  .sign { display: flex; justify-content: space-between; margin-top: 48px; font-size: 12px; text-align: center; }
+  .sign div { width: 42%; }
+</style></head><body>
+<div class="kop">
+  <p>BIMBINGAN DAN KONSELING • SMK NEGERI 1 AIR PUTIH</p>
+  <h1>BERITA ACARA PENANGANAN PENGADUAN PERUNDUNGAN</h1>
+  <p><span class="badge">DOKUMEN RAHASIA PERLINDUNGAN SISWA</span></p>
+</div>
+<table>
+  <tr><th>Kode Tiket</th><td><strong>${escapeHtml(item.ticket_code)}</strong></td></tr>
+  <tr><th>Tanggal Lapor</th><td>${escapeHtml(formatDate(item.created_at))}</td></tr>
+  <tr><th>Jenis &amp; Urgensi</th><td>${escapeHtml(item.category)} (${escapeHtml(urgencies[item.urgency] || item.urgency)})</td></tr>
+  <tr><th>Status Penanganan</th><td>${escapeHtml(statuses[item.status] || item.status)}</td></tr>
+  <tr><th>Penanggung Jawab BK</th><td>${escapeHtml(item.handler?.name || props.auth.admin?.name || '-')}</td></tr>
+  <tr><th>Pelapor (${escapeHtml(item.reporter_role)})</th><td>${escapeHtml(item.reporter_name || 'Anonim')}${item.reporter_class ? ` (${escapeHtml(item.reporter_class)})` : ''}</td></tr>
+  <tr><th>Pihak Terlapor</th><td>${escapeHtml(item.reported_person || 'Tidak disebutkan')}</td></tr>
+  <tr><th>Lokasi &amp; Waktu Kejadian</th><td>${escapeHtml(item.incident_location || '-')} ${item.incident_date ? `• ${escapeHtml(formatDate(item.incident_date))}` : ''}</td></tr>
+</table>
+<p><strong>Kronologi Kejadian:</strong></p>
+<div class="box">${escapeHtml(item.chronology)}</div>
+<p style="margin-top:16px;"><strong>Tanggapan Resmi untuk Pelapor:</strong></p>
+<div class="box">${escapeHtml(item.bk_response || 'Belum ada tanggapan resmi.')}</div>
+<p style="margin-top:16px;"><strong>Catatan Internal BK / Pembina:</strong></p>
+<div class="box">${escapeHtml(item.internal_notes || '-')}</div>
+<div class="sign">
+  <div>Mengetahui,<br/>Pembina OSIS / Wakasek Kesiswaan<br/><br/><br/><br/>____________________________</div>
+  <div>Air Putih, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru Bimbingan Konseling<br/><br/><br/><br/><strong>${escapeHtml(item.handler?.name || props.auth.admin?.name || 'Guru BK')}</strong></div>
+</div>
+</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 250);
+    };
+
     const submitUpdate = (e: React.FormEvent) => {
         e.preventDefault();
         if (!selected) return;
@@ -136,7 +199,19 @@ export default function AdminBullyingReports({
     };
 
     return (
-        <AdminLayout title="Pengaduan Bullying (Rahasia BK)" breadcrumb="Pengaduan Bullying">
+        <AdminLayout
+            title="Pengaduan Bullying (Rahasia BK)"
+            breadcrumb="Pengaduan Bullying"
+            actions={
+                <a
+                    href={`${portal}/pengaduan-bullying/ekspor`}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                    Ekspor Rekap Anonim (CSV)
+                </a>
+            }
+        >
             <Head title="Pengaduan Bullying — Konsol Rahasia BK" />
 
             {/* Confidentiality Notice */}
@@ -267,6 +342,11 @@ export default function AdminBullyingReports({
                                         {item.reporter_class ? ` (${item.reporter_class})` : ''}
                                         {item.incident_location ? ` • Lokasi: ${item.incident_location}` : ''}
                                         {item.evidence_path ? ' • [Ada Lampiran Bukti]' : ''}
+                                        {item.handler?.name ? (
+                                            <span className="ml-1.5 inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                                                <UserCheck className="h-3 w-3" /> {item.handler.name}
+                                            </span>
+                                        ) : null}
                                     </p>
                                 </div>
 
@@ -347,7 +427,7 @@ export default function AdminBullyingReports({
                         </div>
 
                         <form onSubmit={submitUpdate} className="space-y-4">
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                 <div>
                                     <Label>Status Penanganan</Label>
                                     <Select
@@ -374,6 +454,20 @@ export default function AdminBullyingReports({
                                         ))}
                                     </Select>
                                 </div>
+                                <div>
+                                    <Label>Tugaskan Guru BK / Pembina</Label>
+                                    <Select
+                                        value={form.data.handled_by}
+                                        onChange={(e) => form.setData('handled_by', e.target.value)}
+                                    >
+                                        <option value="">Otomatis (Akun Saya)</option>
+                                        {handlers.map((h) => (
+                                            <option key={h.id} value={String(h.id)}>
+                                                {h.name}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </div>
                             </div>
 
                             <div>
@@ -396,14 +490,23 @@ export default function AdminBullyingReports({
                                 />
                             </div>
 
-                            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
-                                <Button variant="outline" onClick={() => setSelected(null)}>
-                                    Tutup
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => printCaseReport(selected)}
+                                >
+                                    <Printer className="h-4 w-4" /> Cetak Berita Acara Rahasia
                                 </Button>
-                                <Button type="submit" disabled={form.processing}>
-                                    <CheckCircle2 className="h-4 w-4" />
-                                    {form.processing ? 'Menyimpan...' : 'Simpan Penanganan'}
-                                </Button>
+                                <div className="flex gap-2">
+                                    <Button variant="outline" onClick={() => setSelected(null)}>
+                                        Tutup
+                                    </Button>
+                                    <Button type="submit" disabled={form.processing}>
+                                        <CheckCircle2 className="h-4 w-4" />
+                                        {form.processing ? 'Menyimpan...' : 'Simpan Penanganan'}
+                                    </Button>
+                                </div>
                             </div>
                         </form>
                     </div>

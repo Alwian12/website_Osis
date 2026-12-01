@@ -51,6 +51,7 @@ export default function AdminDocuments({
     periods: Array<{ id: number; name: string }>;
 }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canUpload = hasPermission(props.auth?.admin, 'documents.upload');
     const canManage = hasPermission(props.auth?.admin, 'documents.manage');
 
@@ -156,7 +157,7 @@ export default function AdminDocuments({
                                         <td className="px-5 py-3.5 text-right">
                                             <div className="inline-flex gap-1">
                                                 <a
-                                                    href={`/admin/dokumen/${d.id}/unduh`}
+                                                    href={`${portalBase}/dokumen/${d.id}/unduh`}
                                                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C9D3DE] bg-white px-2.5 text-xs font-medium text-[#26354B] hover:bg-[#E7ECF1]"
                                                 >
                                                     <Download className="h-3.5 w-3.5" /> Unduh

@@ -25,6 +25,17 @@ export interface SharedPageProps {
         new_aspirations?: number;
         new_bullying?: number;
     };
+    kasNotice?: {
+        month_label: string;
+        status: 'paid' | 'unpaid' | 'exempt';
+        amount: number;
+        paid_at?: string | null;
+        overdue_count: number;
+        balance: number;
+        month_income: number;
+        month_expense: number;
+        bendahara_name: string;
+    } | null;
     flash: {
         success?: string | null;
         error?: string | null;

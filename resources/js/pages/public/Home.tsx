@@ -1,20 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
     ArrowRight,
     ArrowUpRight,
+    CalendarRange,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
+    HelpCircle,
     Maximize2,
     MessageSquarePlus,
+    Sparkles,
     Trophy,
+    Vote,
     X,
 } from 'lucide-react';
 import PublicLayout from '@/layouts/PublicLayout';
 import { AnimatedCounter, Reveal } from '@/components/shared/MotionPrimitives';
 import { AnnouncementItem, EventItem } from '@/types';
 import { formatDate, storageUrl } from '@/lib/utils';
+import {
+    DEFAULT_SCHOOL_LEADERSHIP,
+    resolveLeaderPhoto,
+    SchoolLeaderItem,
+} from '@/lib/schoolLeadership';
 
 interface HeroSlide {
     id: string;
@@ -62,6 +71,7 @@ function getInitials(name: string): string {
 
 export default function PublicHome({
     profile,
+    schoolLeaders = [],
     featuredPrograms = [],
     activeEvents = [],
     latestArticles = [],
@@ -79,6 +89,7 @@ export default function PublicHome({
         vision?: string | null;
         mission?: string | null;
     } | null;
+    schoolLeaders?: SchoolLeaderItem[];
     featuredPrograms?: Array<{
         id: number;
         name: string;
@@ -110,9 +121,31 @@ export default function PublicHome({
         public_participants_count: number;
         announcements_count: number;
         documents_count?: number;
+        extracurriculars_count?: number;
+        active_polls_count?: number;
     };
 }) {
+    const [openFaq, setOpenFaq] = useState<number | null>(0);
     const primaryEvent = activeEvents[0];
+
+    const faqs = [
+        {
+            q: 'Bagaimana cara mendaftar lomba antar kelas secara online?',
+            a: 'Buka menu Lomba → pilih cabang lomba yang periodenya sedang "Dibuka" → isi Formulir Pendaftaran Online di sisi kanan. Setelah mengirim, catat kode REG-YYYY-XXXX untuk melacak status verifikasi di halaman Peserta.',
+        },
+        {
+            q: 'Apakah laporan Pengaduan Bullying benar-benar aman dan rahasia?',
+            a: 'Ya. Pelapor boleh memilih anonim tanpa nama/kelas. Isi laporan dan bukti foto disimpan di penyimpanan privat yang hanya bisa dibuka oleh Guru BK dan Pembina OSIS (pengurus OSIS siswa tidak memiliki akses). Pantau tindak lanjutnya lewat Kode Tiket & PIN 6 digit.',
+        },
+        {
+            q: 'Nama atau kelas saya salah/belum tampil di daftar peserta lomba, harus bagaimana?',
+            a: 'Gunakan menu Lomba → Lapor Kesalahan Data (/lapor-kesalahan) tanpa perlu login. Anda akan mendapatkan nomor tiket RPT-... yang dapat dilacak status penyelesaiannya secara langsung.',
+        },
+        {
+            q: 'Bagaimana cara mengikuti ekstrakurikuler atau menyampaikan ide kegiatan ke OSIS?',
+            a: 'Lihat jadwal & kontak pembina di halaman Ekstrakurikuler (/ekstrakurikuler), ikut voting kegiatan di Polling Siswa (/polling), atau kirim saran langsung melalui Kotak Aspirasi (/aspirasi).',
+        },
+    ];
 
     const slides = useMemo<HeroSlide[]>(() => {
         const items: HeroSlide[] = [];
@@ -230,26 +263,16 @@ export default function PublicHome({
                     </div>
 
                     {/* Headline Besar Berkarakter OSIS SMKN 1 Air Putih */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.45, ease: 'easeOut' }}
-                        className="mt-10 sm:mt-12"
-                    >
+                    <div className="mt-10 sm:mt-12">
                         <h1 className="font-display text-4xl font-bold uppercase leading-[0.98] tracking-[-0.035em] text-[var(--ed-text)] sm:text-6xl lg:text-[4.85rem]">
                             WADAH KARYA, <br className="hidden sm:inline" />
                             ASPIRASI &amp; <span className="text-[var(--ed-accent)]">PRESTASI.</span>
                         </h1>
-                    </motion.div>
+                    </div>
 
                     {/* Komposisi Asimetris 5 / 7 */}
                     <div className="mt-10 grid grid-cols-1 items-end gap-10 lg:mt-14 lg:grid-cols-12">
-                        <motion.div
-                            initial={{ opacity: 0, y: 14 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.45, delay: 0.08 }}
-                            className="flex flex-col justify-between lg:col-span-5"
-                        >
+                        <div className="flex flex-col justify-between lg:col-span-5">
                             <div>
                                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ed-accent)]">
                                     {profile?.organization_name || 'OSIS SMK Negeri 1 Air Putih'}
@@ -301,49 +324,38 @@ export default function PublicHome({
                                     </div>
                                 ))}
                             </div>
-                        </motion.div>
+                        </div>
 
                         {/* Sorotan Fotografi Kegiatan Asli Sekolah */}
-                        <motion.div
-                            initial={{ opacity: 0, y: 18 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.5, delay: 0.12 }}
+                        <div
                             className="lg:col-span-7"
                             onMouseEnter={() => setPaused(true)}
                             onMouseLeave={() => setPaused(false)}
                         >
                             <div className="overflow-hidden rounded-[8px] border border-[var(--ed-border)] bg-[var(--ed-surface)] shadow-soft">
                                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#14171A]">
-                                    <AnimatePresence mode="wait">
-                                        <motion.div
-                                            key={currentSlide.id}
-                                            initial={{ opacity: 0, scale: 1.03 }}
-                                            animate={{ opacity: 1, scale: 1 }}
-                                            exit={{ opacity: 0 }}
-                                            transition={{ duration: 0.45 }}
-                                            className="absolute inset-0"
-                                        >
-                                            {currentSlide.image ? (
+                                    <div key={currentSlide.id} className="absolute inset-0">
+                                        {currentSlide.image ? (
+                                            <img
+                                                src={currentSlide.image}
+                                                alt={currentSlide.title}
+                                                decoding="async"
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex h-full w-full flex-col items-center justify-center bg-[#14171A] p-8 text-center">
                                                 <img
-                                                    src={currentSlide.image}
-                                                    alt={currentSlide.title}
-                                                    className="h-full w-full object-cover"
+                                                    src="/images/logo-osis.png"
+                                                    alt="OSIS SMK Negeri 1 Air Putih"
+                                                    className="h-24 w-24 object-contain opacity-80"
                                                 />
-                                            ) : (
-                                                <div className="flex h-full w-full flex-col items-center justify-center bg-[#14171A] p-8 text-center">
-                                                    <img
-                                                        src="/images/logo-osis.png"
-                                                        alt="OSIS SMK Negeri 1 Air Putih"
-                                                        className="h-24 w-24 object-contain opacity-80"
-                                                    />
-                                                    <p className="mt-4 font-mono text-xs uppercase tracking-widest text-[#F4C430]">
-                                                        DOKUMENTASI RESMI OSIS SMKN 1 AIR PUTIH
-                                                    </p>
-                                                </div>
-                                            )}
-                                            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D0E]/75 via-transparent to-transparent" />
-                                        </motion.div>
-                                    </AnimatePresence>
+                                                <p className="mt-4 font-mono text-xs uppercase tracking-widest text-[#F4C430]">
+                                                    DOKUMENTASI RESMI OSIS SMKN 1 AIR PUTIH
+                                                </p>
+                                            </div>
+                                        )}
+                                        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D0E]/75 via-transparent to-transparent" />
+                                    </div>
 
                                     {slides.length > 1 && (
                                         <div className="absolute right-3 top-3 z-10 flex items-center overflow-hidden rounded-[6px] border border-white/20 bg-[#0B0D0E]/80">
@@ -396,7 +408,7 @@ export default function PublicHome({
                                     </div>
                                 </div>
                             </div>
-                        </motion.div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -434,33 +446,124 @@ export default function PublicHome({
                                     </p>
                                     <blockquote className="font-display mt-3 text-2xl font-medium leading-snug text-[var(--ed-text)] sm:text-3xl">
                                         “{profile?.vision ||
-                                            'Mewujudkan OSIS SMK Negeri 1 Air Putih sebagai organisasi pelajar yang berintegritas, inklusif, inovatif, dan berdampak nyata bagi seluruh warga sekolah.'}”
+                                            'Mewujudkan OSIS yang aktif, kreatif, inovatif, dan bertanggung jawab dalam membangun lingkungan sekolah yang berkarakter, harmonis, serta berprestasi.'}”
                                     </blockquote>
                                 </div>
 
                                 {missionLines.length > 0 && (
                                     <div className="border-t border-[var(--ed-border)] pt-7">
                                         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--ed-steel)]">
-                                            MISI STRATEGIS
+                                            MISI STRATEGIS ({missionLines.length} POIN)
                                         </p>
                                         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                            {missionLines.slice(0, 4).map((line, i) => (
-                                                <div
-                                                    key={i}
-                                                    className="rounded-[8px] border border-[var(--ed-border)] bg-[var(--ed-bg)] p-4"
-                                                >
-                                                    <span className="font-mono text-[11px] font-semibold text-[var(--ed-accent)]">
-                                                        MISI 0{i + 1}
-                                                    </span>
-                                                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--ed-text-2)]">
-                                                        {line}
-                                                    </p>
-                                                </div>
-                                            ))}
+                                            {missionLines.map((line, i) => {
+                                                const isOddLast =
+                                                    missionLines.length % 2 === 1 && i === missionLines.length - 1;
+                                                return (
+                                                    <div
+                                                        key={i}
+                                                        className={`rounded-[8px] border border-[var(--ed-border)] bg-[var(--ed-bg)] p-4 ${
+                                                            isOddLast ? 'sm:col-span-2' : ''
+                                                        }`}
+                                                    >
+                                                        <span className="font-mono text-[11px] font-semibold text-[var(--ed-accent)]">
+                                                            MISI {String(i + 1).padStart(2, '0')}
+                                                        </span>
+                                                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--ed-text-2)]">
+                                                            {line}
+                                                        </p>
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}
                             </div>
+                        </div>
+                    </Reveal>
+                </div>
+            </section>
+
+            {/* =====================================================================
+                PIMPINAN & PEMBINA SEKOLAH (KEPSEK • KESISWAAN • PEMBINA OSIS)
+               ===================================================================== */}
+            <section className="border-b border-[var(--ed-border)] bg-[var(--ed-bg)] py-16 sm:py-20">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <Reveal>
+                        <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                            <div>
+                                <span className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--ed-accent)]">
+                                    PELINDUNG &amp; PEMBINA SEKOLAH
+                                </span>
+                                <h2 className="font-display mt-2 text-2xl font-bold text-[var(--ed-text)] sm:text-4xl">
+                                    Pimpinan &amp; Pembina OSIS
+                                </h2>
+                                <p className="mt-2 max-w-2xl text-sm text-[var(--ed-text-2)]">
+                                    Jajaran pimpinan dan pembina SMK Negeri 1 Air Putih yang menaungi, mengarahkan, serta mendampingi seluruh program kerja OSIS.
+                                </p>
+                            </div>
+                            <Link
+                                href="/struktur#pimpinan-sekolah"
+                                className="inline-flex items-center gap-2 self-start rounded-[6px] border border-[var(--ed-border)] bg-[var(--ed-surface)] px-4 py-2 font-mono text-xs uppercase tracking-wider text-[var(--ed-text)] transition hover:border-[#F4C430] hover:text-[var(--ed-accent)] sm:self-auto"
+                            >
+                                Lihat Bagan Struktur <ArrowUpRight className="h-3.5 w-3.5" />
+                            </Link>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                            {(schoolLeaders.length > 0 ? schoolLeaders : DEFAULT_SCHOOL_LEADERSHIP).map((leader, idx) => {
+                                const leaderPhoto = resolveLeaderPhoto(leader.photo);
+                                return (
+                                    <article
+                                        key={leader.id ?? leader.role_key ?? idx}
+                                        className={`group overflow-hidden rounded-[12px] border bg-[var(--ed-surface)] transition ${
+                                            idx === 0
+                                                ? 'border-[#F4C430]/50 shadow-soft'
+                                                : 'border-[var(--ed-border)]'
+                                        }`}
+                                    >
+                                        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--ed-surface-alt)]">
+                                            {leaderPhoto ? (
+                                                <img
+                                                    src={leaderPhoto}
+                                                    alt={`${leader.role_title} — ${leader.full_name}`}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center font-display text-4xl font-bold text-[var(--ed-muted)]">
+                                                    {getInitials(leader.full_name)}
+                                                </div>
+                                            )}
+                                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-3 pt-10">
+                                                <span
+                                                    className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
+                                                        idx === 0
+                                                            ? 'bg-[#F4C430] text-[#101828]'
+                                                            : 'bg-white/90 text-[#1E293B]'
+                                                    }`}
+                                                >
+                                                    {leader.role_title}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="p-5">
+                                            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ed-accent)]">
+                                                {leader.tier_label}
+                                            </p>
+                                            <h3 className="mt-1.5 text-lg font-bold leading-snug text-[var(--ed-text)]">
+                                                {leader.full_name}
+                                            </h3>
+                                            {leader.quote && (
+                                                <p className="mt-2 text-xs leading-relaxed text-[var(--ed-text-2)]">
+                                                    “{leader.quote}”
+                                                </p>
+                                            )}
+                                        </div>
+                                    </article>
+                                );
+                            })}
                         </div>
                     </Reveal>
                 </div>
@@ -866,6 +969,125 @@ export default function PublicHome({
             )}
 
             {/* =====================================================================
+                05B / HUB INTERAKTIF SISWA (KALENDER, EKSKUL, POLLING) & FAQ
+               ===================================================================== */}
+            <section className="border-b border-[var(--ed-border)] bg-[var(--ed-surface)] py-20 sm:py-24">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <Reveal>
+                        <span className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--ed-accent)]">
+                            LAYANAN &amp; PARTISIPASI SISWA
+                        </span>
+                        <h2 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-[var(--ed-text)] sm:text-4xl">
+                            Kalender, Ekstrakurikuler &amp; Polling Siswa
+                        </h2>
+                    </Reveal>
+
+                    <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+                        <Link
+                            href="/kalender"
+                            className="group flex flex-col justify-between rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-bg)] p-6 transition hover:border-[#F4C430]"
+                        >
+                            <div>
+                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F4C430]/15 text-[var(--ed-accent)]">
+                                    <CalendarRange className="h-5 w-5" />
+                                </div>
+                                <h3 className="font-display mt-4 text-lg font-bold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
+                                    Kalender Agenda OSIS
+                                </h3>
+                                <p className="mt-1.5 text-xs leading-relaxed text-[var(--ed-muted)]">
+                                    Cek seluruh jadwal kegiatan sekolah, target program kerja sekbid, dan periode lomba dalam satu kalender bulanan.
+                                </p>
+                            </div>
+                            <span className="mt-5 inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[var(--ed-accent)]">
+                                Buka Kalender <ArrowUpRight className="h-3.5 w-3.5" />
+                            </span>
+                        </Link>
+
+                        <Link
+                            href="/ekstrakurikuler"
+                            className="group flex flex-col justify-between rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-bg)] p-6 transition hover:border-[#F4C430]"
+                        >
+                            <div>
+                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                    <Sparkles className="h-5 w-5" />
+                                </div>
+                                <h3 className="font-display mt-4 text-lg font-bold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
+                                    Ekstrakurikuler &amp; Prestasi
+                                </h3>
+                                <p className="mt-1.5 text-xs leading-relaxed text-[var(--ed-muted)]">
+                                    Jelajahi {summary.extracurriculars_count ?? 0} ekstrakurikuler aktif SMKN 1 Air Putih beserta jadwal latihan dan papan prestasi siswa.
+                                </p>
+                            </div>
+                            <span className="mt-5 inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[var(--ed-accent)]">
+                                Lihat Ekskul &amp; Prestasi <ArrowUpRight className="h-3.5 w-3.5" />
+                            </span>
+                        </Link>
+
+                        <Link
+                            href="/polling"
+                            className="group flex flex-col justify-between rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-bg)] p-6 transition hover:border-[#F4C430]"
+                        >
+                            <div>
+                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                                    <Vote className="h-5 w-5" />
+                                </div>
+                                <h3 className="font-display mt-4 text-lg font-bold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
+                                    Polling &amp; Voting Siswa
+                                </h3>
+                                <p className="mt-1.5 text-xs leading-relaxed text-[var(--ed-muted)]">
+                                    Ada {summary.active_polls_count ?? 0} polling aktif! Suarakan pilihanmu untuk agenda lomba dan acara OSIS secara langsung.
+                                </p>
+                            </div>
+                            <span className="mt-5 inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[var(--ed-accent)]">
+                                Ikut Voting Sekarang <ArrowUpRight className="h-3.5 w-3.5" />
+                            </span>
+                        </Link>
+                    </div>
+
+                    {/* FAQ Interaktif */}
+                    <div className="mt-14 rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-bg)] p-6 sm:p-8">
+                        <div className="mb-5 flex items-center gap-2.5">
+                            <HelpCircle className="h-5 w-5 text-[var(--ed-accent)]" />
+                            <div>
+                                <h3 className="font-display text-lg font-extrabold text-[var(--ed-text)]">
+                                    Pertanyaan Umum Siswa (FAQ)
+                                </h3>
+                                <p className="text-xs text-[var(--ed-muted)]">
+                                    Panduan singkat layanan lomba, aspirasi, dan perlindungan siswa.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="divide-y divide-[var(--ed-border)]">
+                            {faqs.map((item, idx) => {
+                                const isOpen = openFaq === idx;
+                                return (
+                                    <div key={item.q} className="py-3.5 first:pt-0 last:pb-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => setOpenFaq(isOpen ? null : idx)}
+                                            className="flex w-full items-center justify-between gap-4 text-left"
+                                        >
+                                            <span className="text-sm font-bold text-[var(--ed-text)]">{item.q}</span>
+                                            <ChevronDown
+                                                className={`h-4 w-4 shrink-0 text-[var(--ed-muted)] transition-transform ${
+                                                    isOpen ? 'rotate-180 text-[var(--ed-accent)]' : ''
+                                                }`}
+                                            />
+                                        </button>
+                                        {isOpen && (
+                                            <p className="mt-2.5 text-xs leading-relaxed text-[var(--ed-muted)] sm:text-sm">
+                                                {item.a}
+                                            </p>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* =====================================================================
                 06 / KANAL ASPIRASI SISWA
                ===================================================================== */}
             <section className="bg-editorial-grid bg-[var(--ed-bg)] py-24 sm:py-28">
@@ -911,53 +1133,48 @@ export default function PublicHome({
             </section>
 
             {/* Fullscreen Lightbox Modal */}
-            <AnimatePresence>
-                {activeLightbox && lightboxIdx !== null && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        role="dialog"
-                        aria-modal="true"
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4 backdrop-blur-sm"
+            {activeLightbox && lightboxIdx !== null && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4"
+                    onClick={() => setLightboxIdx(null)}
+                >
+                    <button
+                        type="button"
                         onClick={() => setLightboxIdx(null)}
+                        aria-label="Tutup lightbox"
+                        className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-[6px] border border-white/20 bg-[#14171A] text-white hover:border-[#F4C430] hover:text-[#F4C430]"
                     >
-                        <button
-                            type="button"
-                            onClick={() => setLightboxIdx(null)}
-                            aria-label="Tutup lightbox"
-                            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-[6px] border border-white/20 bg-[#14171A] text-white hover:border-[#F4C430] hover:text-[#F4C430]"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                        <div
-                            className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-[8px] border border-white/15 bg-[#14171A]"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex max-h-[72vh] items-center justify-center bg-[#0B0D0E]">
-                                <img
-                                    src={storageUrl(activeLightbox.image_path) || ''}
-                                    alt={activeLightbox.title}
-                                    className="max-h-[72vh] w-auto object-contain"
-                                />
-                            </div>
-                            <div className="flex items-center justify-between border-t border-white/10 p-5">
-                                <div>
-                                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#F4C430]">
-                                        {activeLightbox.category} • {formatDate(activeLightbox.activity_date)}
-                                    </p>
-                                    <h3 className="font-display mt-1 text-xl font-bold text-[#F3F4F1]">
-                                        {activeLightbox.title}
-                                    </h3>
-                                </div>
-                                <span className="font-mono text-xs text-[#8FA3B0]">
-                                    {String(lightboxIdx + 1).padStart(2, '0')} / {String(latestGalleries.length).padStart(2, '0')}
-                                </span>
-                            </div>
+                        <X className="h-5 w-5" />
+                    </button>
+                    <div
+                        className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-[8px] border border-white/15 bg-[#14171A]"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex max-h-[72vh] items-center justify-center bg-[#0B0D0E]">
+                            <img
+                                src={storageUrl(activeLightbox.image_path) || ''}
+                                alt={activeLightbox.title}
+                                className="max-h-[72vh] w-auto object-contain"
+                            />
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                        <div className="flex items-center justify-between border-t border-white/10 p-5">
+                            <div>
+                                <p className="font-mono text-[11px] uppercase tracking-wider text-[#F4C430]">
+                                    {activeLightbox.category} • {formatDate(activeLightbox.activity_date)}
+                                </p>
+                                <h3 className="font-display mt-1 text-xl font-bold text-[#F3F4F1]">
+                                    {activeLightbox.title}
+                                </h3>
+                            </div>
+                            <span className="font-mono text-xs text-[#8FA3B0]">
+                                {String(lightboxIdx + 1).padStart(2, '0')} / {String(latestGalleries.length).padStart(2, '0')}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
         </PublicLayout>
     );
 }

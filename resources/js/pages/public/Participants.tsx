@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Search, AlertCircle, Clock, RotateCcw, Grid3X3, List, CheckCircle2 } from 'lucide-react';
+import { Search, AlertCircle, Clock, RotateCcw, Grid3X3, List, CheckCircle2, Ticket } from 'lucide-react';
 import PublicLayout from '@/layouts/PublicLayout';
 import { Button, Card, EmptyState, Input, Pagination, Select } from '@/components/ui/primitives';
+import { StatusBadge } from '@/components/StatusBadge';
 import { Paginated, ParticipantItem } from '@/types';
 import { formatDateTime } from '@/lib/utils';
 
@@ -15,18 +16,39 @@ interface ClassRecapRow {
     cells: Record<number, { count: number; max: number; teams: string[] }>;
 }
 
+interface TrackedReg {
+    not_found?: boolean;
+    query?: string;
+    registration_number?: string;
+    full_name?: string;
+    class?: string;
+    team_name?: string | null;
+    competition_name?: string | null;
+    competition_slug?: string | null;
+    event_name?: string | null;
+    verification_status?: string;
+    public_visibility?: boolean;
+    notes?: string | null;
+    registered_at?: string | null;
+    status_updated_at?: string | null;
+}
+
 export default function PublicParticipants({
     participants,
     competitions,
     classRecap = [],
     lastUpdated,
     filters,
+    trackedRegistration = null,
+    regQuery = '',
 }: {
     participants: Paginated<ParticipantItem>;
     competitions: Array<{ id: number; name: string; slug: string; max_entries_per_class?: number }>;
     classRecap?: ClassRecapRow[];
     lastUpdated?: string | null;
     filters: { search?: string; competition_id?: string };
+    trackedRegistration?: TrackedReg | null;
+    regQuery?: string;
 }) {
     const [viewMode, setViewMode] = useState<'class' | 'table'>(
         filters.search || filters.competition_id ? 'table' : 'class'
@@ -34,6 +56,13 @@ export default function PublicParticipants({
     const [gradeFilter, setGradeFilter] = useState('');
     const [search, setSearch] = useState(filters.search || '');
     const [competitionId, setCompetitionId] = useState(filters.competition_id || '');
+    const [regCode, setRegCode] = useState(regQuery || '');
+
+    const trackReg = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!regCode.trim()) return;
+        router.get('/peserta', { reg: regCode.trim().toUpperCase() }, { preserveState: true, preserveScroll: true });
+    };
 
     const applyFilter = (e: React.FormEvent) => {
         e.preventDefault();
@@ -82,6 +111,71 @@ export default function PublicParticipants({
                             <AlertCircle className="h-3.5 w-3.5" /> Nama/kelas belum muncul? Laporkan di sini
                         </Link>
                     </div>
+                </div>
+
+                {/* Lacak Status Registrasi Online (REG-YYYY-XXXX) */}
+                <div className="mb-7 rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-surface)] p-5">
+                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                            <h2 className="font-display flex items-center gap-2 text-sm font-bold text-[var(--ed-text)]">
+                                <Ticket className="h-4 w-4 text-[var(--ed-accent)]" />
+                                Lacak Status Pendaftaran Lomba (Kode REG)
+                            </h2>
+                            <p className="mt-0.5 text-xs text-[var(--ed-muted)]">
+                                Sudah mendaftar lomba online? Masukkan nomor registrasi (contoh: <code className="font-mono">REG-2026-0001</code>) untuk cek status verifikasi Sekretaris OSIS.
+                            </p>
+                        </div>
+                        <form onSubmit={trackReg} className="flex w-full gap-2 md:w-auto">
+                            <Input
+                                value={regCode}
+                                onChange={(e) => setRegCode(e.target.value)}
+                                placeholder="REG-2026-0001"
+                                className="h-9 font-mono text-xs uppercase md:w-52"
+                            />
+                            <Button type="submit" size="sm">
+                                Cek Status
+                            </Button>
+                        </form>
+                    </div>
+
+                    {trackedRegistration && (
+                        <div className="mt-4 border-t border-[var(--ed-border)] pt-4">
+                            {trackedRegistration.not_found ? (
+                                <p className="text-xs font-semibold text-rose-600">
+                                    Nomor registrasi <span className="font-mono">{trackedRegistration.query}</span> tidak ditemukan. Periksa kembali penulisan kode registrasi Anda.
+                                </p>
+                            ) : (
+                                <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--ed-border)] bg-[var(--ed-bg)] p-4 sm:flex-row sm:items-center">
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-mono text-xs font-bold text-[var(--ed-accent)]">
+                                                {trackedRegistration.registration_number}
+                                            </span>
+                                            {trackedRegistration.verification_status && (
+                                                <StatusBadge status={trackedRegistration.verification_status} />
+                                            )}
+                                        </div>
+                                        <p className="mt-1.5 text-sm font-bold text-[var(--ed-text)]">
+                                            {trackedRegistration.full_name} ({trackedRegistration.class})
+                                            {trackedRegistration.team_name ? ` — Tim ${trackedRegistration.team_name}` : ''}
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-[var(--ed-muted)]">
+                                            Lomba: <strong>{trackedRegistration.competition_name}</strong>
+                                            {trackedRegistration.event_name ? ` • ${trackedRegistration.event_name}` : ''}
+                                        </p>
+                                        {trackedRegistration.notes && (
+                                            <p className="mt-1.5 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                                                Catatan: {trackedRegistration.notes}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <span className="shrink-0 rounded-full border border-[var(--ed-border)] px-3 py-1 text-[11px] font-semibold text-[var(--ed-muted)]">
+                                        {trackedRegistration.public_visibility ? 'Sudah Tayang di Daftar Publik' : 'Menunggu Publikasi Sekretaris'}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* View Mode Switcher */}

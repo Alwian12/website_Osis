@@ -74,6 +74,8 @@ class BullyingPublicController extends Controller
             'ip_hash' => hash('sha256', (string) $request->ip().config('app.key')),
         ]);
 
+        \Illuminate\Support\Facades\Cache::forget('osis_badges_global_v1');
+
         return back()
             ->with('success', 'Laporan pengaduan bullying berhasil dikirim secara privat ke Guru BK & Pembina OSIS.')
             ->with('bullying_ticket', [
@@ -89,13 +91,28 @@ class BullyingPublicController extends Controller
             'pin' => ['required', 'string', 'size:6'],
         ]);
 
-        $report = BullyingReport::where('ticket_code', strtoupper(trim($validated['ticket_code'])))->first();
+        $ticketCode = strtoupper(trim($validated['ticket_code']));
+        $ticketKey = 'bullying-track:'.hash('sha256', $ticketCode);
+
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($ticketKey, 8)) {
+            $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($ticketKey);
+
+            return back()->withErrors([
+                'ticket_code' => "Terlalu banyak percobaan PIN untuk kode tiket ini. Coba lagi dalam {$seconds} detik.",
+            ]);
+        }
+
+        $report = BullyingReport::where('ticket_code', $ticketCode)->first();
 
         if (! $report || ! Hash::check(trim($validated['pin']), $report->tracking_pin_hash)) {
+            \Illuminate\Support\Facades\RateLimiter::hit($ticketKey, 900);
+
             return back()->withErrors([
                 'ticket_code' => 'Kode tiket atau PIN tidak cocok. Periksa kembali kode yang Anda simpan.',
             ]);
         }
+
+        \Illuminate\Support\Facades\RateLimiter::clear($ticketKey);
 
         return back()->with('bullying_track', [
             'ticket_code' => $report->ticket_code,

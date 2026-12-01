@@ -86,6 +86,48 @@ class CorrespondenceController extends Controller
         return back()->with('success', "{$label} berhasil dicatat.");
     }
 
+    public function update(Request $request, Correspondence $correspondence): RedirectResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:incoming,outgoing'],
+            'letter_number' => ['required', 'string', 'max:120'],
+            'letter_date' => ['required', 'date'],
+            'subject' => ['required', 'string', 'max:255'],
+            'sender_or_recipient' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:80'],
+            'status' => ['required', 'in:draft,sent,received,archived'],
+            'summary' => ['nullable', 'string'],
+            'period_id' => ['nullable', 'exists:organization_periods,id'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:25600'],
+        ]);
+
+        $updateData = [
+            'type' => $validated['type'],
+            'letter_number' => $validated['letter_number'],
+            'letter_date' => $validated['letter_date'],
+            'subject' => $validated['subject'],
+            'sender_or_recipient' => $validated['sender_or_recipient'],
+            'category' => $validated['category'],
+            'status' => $validated['status'],
+            'summary' => $validated['summary'] ?? null,
+            'period_id' => ! empty($validated['period_id']) ? $validated['period_id'] : null,
+        ];
+
+        if ($request->hasFile('attachment')) {
+            if ($correspondence->attachment_path && Storage::disk('local')->exists($correspondence->attachment_path)) {
+                Storage::disk('local')->delete($correspondence->attachment_path);
+            }
+            $file = $request->file('attachment');
+            $updateData['attachment_path'] = $file->store('correspondences', 'local');
+            $updateData['original_filename'] = preg_replace('/[^A-Za-z0-9._\-\s]/', '_', basename($file->getClientOriginalName())) ?: 'surat';
+        }
+
+        $correspondence->update($updateData);
+        ActivityLogger::log('correspondence.updated', "Memperbarui arsip surat \"{$correspondence->letter_number} — {$correspondence->subject}\"", $correspondence);
+
+        return back()->with('success', 'Data surat berhasil diperbarui.');
+    }
+
     public function download(Correspondence $correspondence): StreamedResponse
     {
         if (! $correspondence->attachment_path || ! Storage::disk('local')->exists($correspondence->attachment_path)) {

@@ -109,8 +109,17 @@ class GalleryController extends Controller
     public function destroy(Request $request, MediaGallery $gallery): RedirectResponse
     {
         $admin = $request->user();
-        if (! $admin->isSekretaris() && ($gallery->uploaded_by !== $admin->id || $gallery->is_public)) {
-            abort(403, 'Anda hanya dapat menghapus bukti dokumentasi milik Anda yang belum di-ACC.');
+        $gallery->loadMissing('uploader:id,division_id');
+
+        if (! $admin->isSekretaris()) {
+            $isDivisionCoordinator = $admin->role === 'ketua_bidang'
+                && $admin->division_id
+                && $gallery->uploader?->division_id === $admin->division_id;
+            $isOwner = $gallery->uploaded_by === $admin->id;
+
+            if ($gallery->is_public || (! $isOwner && ! $isDivisionCoordinator)) {
+                abort(403, 'Anda hanya dapat menghapus bukti dokumentasi yang belum di-ACC sesuai kewenangan Anda.');
+            }
         }
 
         $title = $gallery->title;

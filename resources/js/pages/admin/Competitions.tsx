@@ -172,9 +172,11 @@ export default function AdminCompetitions({
                     title="Belum ada cabang lomba"
                     description="Tambahkan cabang perlombaan seperti Futsal, Desain Poster, Cerdas Cermat, atau E-Sports."
                     action={
-                        <Button onClick={openCreate}>
-                            <Plus className="h-4 w-4" /> Tambah Cabang Lomba
-                        </Button>
+                        canManage ? (
+                            <Button onClick={openCreate}>
+                                <Plus className="h-4 w-4" /> Tambah Cabang Lomba
+                            </Button>
+                        ) : undefined
                     }
                 />
             ) : (

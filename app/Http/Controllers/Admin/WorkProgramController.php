@@ -25,11 +25,15 @@ class WorkProgramController extends Controller
         $admin = $request->user();
         $isSekbid = $this->isSekbidRole($admin);
 
-        $query = WorkProgram::with(['division:id,name', 'period:id,name', 'creator:id,name']);
+        $query = WorkProgram::with(['division:id,name', 'period:id,name', 'creator:id,name', 'pembinaReviewer:id,name']);
 
-        // Sekbid roles only see their own Sekbid's work programs
-        if ($isSekbid && $admin->division_id) {
-            $query->where('division_id', $admin->division_id);
+        // Sekbid roles only see their own Sekbid's work programs (deny all if division_id is null)
+        if ($isSekbid) {
+            if (! $admin->division_id) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('division_id', $admin->division_id);
+            }
         } elseif ($divisionId = $request->integer('division_id')) {
             $query->where('division_id', $divisionId);
         }
@@ -113,7 +117,7 @@ class WorkProgramController extends Controller
         $admin = $request->user();
         $isSekbid = $this->isSekbidRole($admin);
 
-        if ($isSekbid && $workProgram->division_id !== $admin->division_id) {
+        if ($isSekbid && (! $admin->division_id || $workProgram->division_id !== $admin->division_id)) {
             abort(403, 'Anda hanya dapat mengubah program kerja milik Sekbid Anda sendiri.');
         }
 
@@ -134,7 +138,10 @@ class WorkProgramController extends Controller
         if ($isSekbid) {
             $validated['division_id'] = $admin->division_id;
             $validated['is_featured'] = $workProgram->is_featured;
-            $validated['is_public'] = $workProgram->is_public;
+            $publicContentChanged = $validated['name'] !== $workProgram->name
+                || ($validated['description'] ?? null) !== $workProgram->description
+                || ($validated['objectives'] ?? null) !== $workProgram->objectives;
+            $validated['is_public'] = $workProgram->is_public && ! $publicContentChanged;
         }
 
         $old = $workProgram->only(['status', 'progress_percent']);
@@ -164,11 +171,39 @@ class WorkProgramController extends Controller
         return back()->with('success', "Program kerja \"{$workProgram->name}\" telah di-ACC dan tayang di website publik.");
     }
 
+    public function pembinaReview(Request $request, WorkProgram $workProgram): RedirectResponse
+    {
+        $validated = $request->validate([
+            'pembina_status' => ['required', 'in:approved,revision,noted'],
+            'pembina_note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $workProgram->update([
+            'pembina_status' => $validated['pembina_status'],
+            'pembina_note' => $validated['pembina_note'] ?? null,
+            'pembina_reviewed_at' => now(),
+            'pembina_reviewed_by' => $request->user()->id,
+        ]);
+
+        ActivityLogger::log(
+            'program.pembina_reviewed',
+            "Pembina memberikan disposisi ({$validated['pembina_status']}) pada program kerja \"{$workProgram->name}\"",
+            $workProgram
+        );
+
+        return back()->with('success', "Disposisi Pembina untuk \"{$workProgram->name}\" berhasil disimpan.");
+    }
+
     public function destroy(Request $request, WorkProgram $workProgram): RedirectResponse
     {
         $admin = $request->user();
-        if ($this->isSekbidRole($admin) && $workProgram->division_id !== $admin->division_id) {
-            abort(403, 'Anda hanya dapat menghapus program kerja milik Sekbid Anda sendiri.');
+        if ($this->isSekbidRole($admin)) {
+            if (! $admin->division_id || $workProgram->division_id !== $admin->division_id) {
+                abort(403, 'Anda hanya dapat menghapus program kerja milik Sekbid Anda sendiri.');
+            }
+            if ($workProgram->is_public) {
+                abort(403, 'Program kerja yang sudah di-ACC Sekretaris tidak dapat dihapus oleh Sekbid.');
+            }
         }
 
         $name = $workProgram->name;

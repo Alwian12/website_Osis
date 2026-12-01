@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
     Button,
@@ -34,8 +34,10 @@ interface ArticleRow {
 
 export default function AdminArticles({ articles }: { articles: Paginated<ArticleRow> }) {
     const { props } = usePage<SharedPageProps>();
-    const canCreate = hasPermission(props.auth?.admin, 'articles.create');
-    const canPublish = hasPermission(props.auth?.admin, 'articles.publish');
+    const admin = props.auth?.admin;
+    const portalBase = `/${admin?.portal_prefix || 'admin'}`;
+    const canCreate = hasPermission(admin, 'articles.create');
+    const canPublish = hasPermission(admin, 'articles.publish');
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<ArticleRow | null>(null);
@@ -79,11 +81,15 @@ export default function AdminArticles({ articles }: { articles: Paginated<Articl
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        const url = editing ? `/admin/berita/${editing.id}` : '/admin/berita';
+        const url = editing ? `${portalBase}/berita/${editing.id}` : `${portalBase}/berita`;
         form.post(url, {
             forceFormData: true,
             onSuccess: () => setModalOpen(false),
         });
+    };
+
+    const publishArticle = (a: ArticleRow) => {
+        router.patch(`${portalBase}/berita/${a.id}/terbitkan`);
     };
 
     return (
@@ -119,11 +125,22 @@ export default function AdminArticles({ articles }: { articles: Paginated<Articl
                                     Penulis: {a.author?.name || 'Pengurus'} • {formatDateTime(a.published_at)}
                                 </p>
                             </div>
-                            {canCreate && (
-                                <div className="flex shrink-0 gap-1.5">
+                            <div className="flex shrink-0 flex-wrap gap-1.5">
+                                {canPublish && a.status !== 'published' && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => publishArticle(a)}
+                                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                    >
+                                        <CheckCircle2 className="h-3.5 w-3.5" /> Terbitkan
+                                    </Button>
+                                )}
+                                {canCreate && (canPublish || (a.author?.id === admin?.id && a.status !== 'published')) && (
                                     <Button size="sm" variant="outline" onClick={() => openEdit(a)}>
                                         <Pencil className="h-3.5 w-3.5" /> Edit
                                     </Button>
+                                )}
+                                {canPublish && (
                                     <Button
                                         size="sm"
                                         variant="ghost"
@@ -132,8 +149,8 @@ export default function AdminArticles({ articles }: { articles: Paginated<Articl
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
-                                </div>
-                            )}
+                                )}
+                            </div>
                         </Card>
                     ))}
                 </div>

@@ -51,6 +51,7 @@ export default function AdminParticipants({
     };
 }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canManage = canManageSecretariat(props.auth?.admin);
     const [search, setSearch] = useState(filters.search || '');
     const [competitionId, setCompetitionId] = useState(filters.competition_id || '');
@@ -190,7 +191,7 @@ export default function AdminParticipants({
         const params = new URLSearchParams({ format });
         if (competitionId) params.set('competition_id', competitionId);
         if (statusFilter) params.set('verification_status', statusFilter);
-        return `/admin/statistik/ekspor?${params.toString()}`;
+        return `${portalBase}/statistik/ekspor?${params.toString()}`;
     };
 
     const hasFilters = Boolean(filters.search || filters.competition_id || filters.verification_status);
@@ -289,9 +290,11 @@ export default function AdminParticipants({
                     title="Belum ada peserta ditemukan"
                     description="Tambahkan data peserta baru yang telah mendaftar melalui pengurus OSIS."
                     action={
-                        <Button onClick={openCreate}>
-                            <Plus className="h-4 w-4" /> Tambah Peserta
-                        </Button>
+                        canManage ? (
+                            <Button onClick={openCreate}>
+                                <Plus className="h-4 w-4" /> Tambah Peserta
+                            </Button>
+                        ) : undefined
                     }
                 />
             ) : (

@@ -84,6 +84,7 @@ export default function AdminClassMatrix({
     filters: { grade?: string; major?: string; status?: string; competition_id?: string };
 }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canManage = canManageSecretariat(props.auth?.admin);
     const [grade, setGrade] = useState(filters.grade || '');
     const [major, setMajor] = useState(filters.major || '');
@@ -317,7 +318,7 @@ export default function AdminClassMatrix({
                         <Copy className="h-3.5 w-3.5" /> Salin Pengingat WA
                     </Button>
                     <a
-                        href="/admin/per-kelas/ekspor"
+                        href={`${portalBase}/per-kelas/ekspor`}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#C9D3DE] bg-white px-3 text-xs font-medium text-[#26354B] hover:bg-[#E7ECF1]"
                     >
                         <Download className="h-3.5 w-3.5" /> Excel

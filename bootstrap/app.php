@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\AddPublicCacheHeaders;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsureAdminActive;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePortalRole;
@@ -19,10 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $trustedProxies = env('TRUSTED_PROXIES', '*');
-        $middleware->trustProxies(at: $trustedProxies === '*' ? '*' : array_map('trim', explode(',', (string) $trustedProxies)));
+        $trustedProxies = trim((string) env('TRUSTED_PROXIES', '127.0.0.1'));
+        if ($trustedProxies !== '') {
+            $middleware->trustProxies(
+                at: $trustedProxies === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $trustedProxies))))
+            );
+        }
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            AddPublicCacheHeaders::class,
+            AddSecurityHeaders::class,
         ]);
 
         $middleware->alias([

@@ -53,14 +53,18 @@ class AuthController extends Controller
 
             // Fallback: allow teachers/officers to log in without typing academic title after comma (e.g. "Syarifah Mahani")
             if ($matches->isEmpty()) {
-                $matches = Admin::all()->filter(function (Admin $item) use ($needle) {
-                    $baseName = Str::lower(trim(explode(',', $item->name)[0]));
+                $matches = Admin::where('name', 'like', $needle.'%')
+                    ->get()
+                    ->filter(function (Admin $item) use ($needle) {
+                        $baseName = Str::lower(trim(explode(',', $item->name)[0]));
 
-                    return $baseName === $needle;
-                })->values();
+                        return $baseName === $needle;
+                    })->values();
             }
 
             if ($matches->count() > 1) {
+                RateLimiter::hit($throttleKey, 60);
+                RateLimiter::hit($emailOnlyThrottleKey, 300);
                 throw ValidationException::withMessages([
                     'email' => 'Ditemukan lebih dari satu akun dengan nama tersebut. Silakan tulis nama lengkap beserta gelar.',
                 ]);

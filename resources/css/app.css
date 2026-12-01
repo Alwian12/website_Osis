@@ -192,8 +192,14 @@
 }
 
 .dark-editorial .text-emerald-700,
-.dark-editorial .text-emerald-800 {
+.dark-editorial .text-emerald-800,
+.dark-editorial .text-emerald-900 {
     color: #6EE7B7;
+}
+
+.dark-editorial .text-sky-700,
+.dark-editorial .text-sky-800 {
+    color: #7DD3FC;
 }
 
 .dark-editorial .text-amber-700,
@@ -201,6 +207,7 @@
     color: #F4C430;
 }
 
+.dark-editorial .text-rose-600,
 .dark-editorial .text-rose-700,
 .dark-editorial .text-rose-800 {
     color: #FDA4AF;
@@ -209,13 +216,33 @@
 .dark-editorial .border-slate-200,
 .dark-editorial .border-slate-300,
 .dark-editorial .border-slate-100,
+.dark-editorial .border-emerald-200,
+.dark-editorial .border-rose-200,
 .dark-editorial .border-\[\#CFD8E2\],
 .dark-editorial .border-\[\#DCE3EA\],
 .dark-editorial .border-\[\#C7C6BF\],
 .dark-editorial .border-\[\#C9D3DE\],
 .dark-editorial .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-.dark-editorial .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+.dark-editorial .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.dark-editorial .divide-\[\#DCE3EA\] > :not([hidden]) ~ :not([hidden]) {
     border-color: #2A3036;
+}
+
+.dark-editorial .ring-\[\#CFD8E2\] {
+    --tw-ring-color: #2A3036;
+}
+
+.dark-editorial .hover\:bg-\[\#F7F8FA\]:hover,
+.dark-editorial .hover\:bg-\[\#E7ECF1\]:hover,
+.dark-editorial .hover\:bg-sage-50:hover,
+.dark-editorial .hover\:bg-\[\#DCE3EA\]\/60:hover {
+    background-color: #1F252B;
+}
+
+/* Anti-FOUC guard for Dark Mode before React hydration */
+html[data-public-theme="dark"] body {
+    background-color: #0B0D0E;
+    color: #F3F4F1;
 }
 
 /* =========================================================================

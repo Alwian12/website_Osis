@@ -15,8 +15,8 @@ class ImageUploadService
     public static function storeOptimized(
         UploadedFile $file,
         string $directory,
-        int $maxDimension = 1600,
-        int $quality = 82
+        int $maxDimension = 1280,
+        int $quality = 78
     ): string {
         if (! function_exists('imagecreatetruecolor')) {
             return $file->store($directory, 'public');
@@ -85,6 +85,10 @@ class ImageUploadService
         $useWebp = function_exists('imagewebp');
         $ext = $useWebp ? 'webp' : 'jpg';
         $relativePath = trim($directory, '/').'/'.Str::random(32).'.'.$ext;
+
+        if (! $useWebp) {
+            imageinterlace($dst, true);
+        }
 
         ob_start();
         $ok = $useWebp

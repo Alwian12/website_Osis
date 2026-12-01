@@ -116,6 +116,18 @@ class ArticleController extends Controller
         return back()->with('success', 'Berita/artikel diperbarui.');
     }
 
+    public function publish(Request $request, Article $article): RedirectResponse
+    {
+        $article->update([
+            'status' => 'published',
+            'published_at' => $article->published_at ?? Carbon::now(),
+        ]);
+
+        ActivityLogger::log('article.published', "Menerbitkan berita/artikel \"{$article->title}\"", $article);
+
+        return back()->with('success', "Berita \"{$article->title}\" berhasil diterbitkan ke website publik.");
+    }
+
     public function destroy(Request $request, Article $article): RedirectResponse
     {
         $canPublish = $request->user()->isSuperAdmin() || $request->user()->can('articles.publish');

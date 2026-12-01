@@ -173,9 +173,11 @@ export default function AdminEvents({
                     title="Belum ada kegiatan"
                     description="Buat kegiatan perlombaan OSIS baru seperti Class Meeting atau Pekan Olahraga."
                     action={
-                        <Button onClick={openCreate}>
-                            <Plus className="h-4 w-4" /> Tambah Kegiatan
-                        </Button>
+                        canManage ? (
+                            <Button onClick={openCreate}>
+                                <Plus className="h-4 w-4" /> Tambah Kegiatan
+                            </Button>
+                        ) : undefined
                     }
                 />
             ) : (

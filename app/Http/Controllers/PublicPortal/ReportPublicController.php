@@ -21,24 +21,31 @@ class ReportPublicController extends Controller
         $trackQuery = trim($request->string('nomor')->toString());
 
         if ($trackQuery !== '') {
-            $report = RegistrationReport::with([
-                'competition:id,name',
-                'updates' => fn ($q) => $q->latest()->select(['id', 'report_id', 'note', 'status', 'created_at']),
-            ])
-                ->where('report_number', $trackQuery)
-                ->first([
-                    'id',
-                    'report_number',
-                    'competition_id',
-                    'participant_reference',
-                    'report_type',
-                    'status',
-                    'created_at',
-                    'updated_at',
-                ]);
+            $lookupKey = 'public-report-track:'.$request->ip();
+            if (RateLimiter::tooManyAttempts($lookupKey, 20)) {
+                $trackedReport = ['not_found' => true, 'query' => $trackQuery, 'throttled' => true];
+            } else {
+                RateLimiter::hit($lookupKey, 300);
 
-            // Never expose reporter's contact_info or internal admin identities
-            $trackedReport = $report ?: ['not_found' => true, 'query' => $trackQuery];
+                $report = RegistrationReport::with([
+                    'competition:id,name',
+                    'updates' => fn ($q) => $q->latest()->select(['id', 'report_id', 'note', 'status', 'created_at']),
+                ])
+                    ->where('report_number', $trackQuery)
+                    ->first([
+                        'id',
+                        'report_number',
+                        'competition_id',
+                        'participant_reference',
+                        'report_type',
+                        'status',
+                        'created_at',
+                        'updated_at',
+                    ]);
+
+                // Never expose reporter's contact_info or internal admin identities
+                $trackedReport = $report ?: ['not_found' => true, 'query' => $trackQuery];
+            }
         }
 
         return Inertia::render('public/ReportForm', [
@@ -73,15 +80,23 @@ class ReportPublicController extends Controller
 
         RateLimiter::hit($key, 600);
 
-        $dateStr = Carbon::now()->format('Ymd');
-        $seq = (RegistrationReport::max('id') ?? 0) + 1;
-        $reportNumber = sprintf('RPT-%s-%04d', $dateStr, $seq);
+        $reportNumber = \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
+            $dateStr = Carbon::now()->format('Ymd');
+            $tempNumber = 'RPT-TMP-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(10));
 
-        RegistrationReport::create([
-            ...$validated,
-            'report_number' => $reportNumber,
-            'status' => 'new',
-        ]);
+            $report = RegistrationReport::create([
+                ...$validated,
+                'report_number' => $tempNumber,
+                'status' => 'new',
+            ]);
+
+            $finalNumber = sprintf('RPT-%s-%04d', $dateStr, $report->id);
+            $report->update(['report_number' => $finalNumber]);
+
+            return $finalNumber;
+        });
+
+        \Illuminate\Support\Facades\Cache::forget('osis_badges_global_v1');
 
         return back()
             ->with('success', 'Laporan kesalahan data berhasil dikirim dan akan segera diperiksa oleh pengurus OSIS.')

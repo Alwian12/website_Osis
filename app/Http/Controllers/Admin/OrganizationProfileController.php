@@ -14,10 +14,10 @@ class OrganizationProfileController extends Controller
 {
     public function edit(): Response
     {
-        $profile = OrganizationProfile::firstOrCreate(
-            ['school_name' => 'SMK Negeri 1 Air Putih'],
-            ['organization_name' => 'OSIS SMK Negeri 1 Air Putih']
-        );
+        $profile = OrganizationProfile::first() ?? OrganizationProfile::create([
+            'school_name' => 'SMK Negeri 1 Air Putih',
+            'organization_name' => 'OSIS SMK Negeri 1 Air Putih',
+        ]);
 
         return Inertia::render('admin/OrganizationProfile', [
             'profile' => $profile,
@@ -46,7 +46,10 @@ class OrganizationProfileController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $profile = OrganizationProfile::firstOrCreate(['school_name' => 'SMK Negeri 1 Air Putih']);
+        $profile = OrganizationProfile::first() ?? OrganizationProfile::create([
+            'school_name' => $validated['school_name'],
+            'organization_name' => $validated['organization_name'],
+        ]);
         $profile->update([
             ...$validated,
             'updated_by' => $request->user()->id,

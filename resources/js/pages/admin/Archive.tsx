@@ -39,6 +39,7 @@ interface ArchivedEvent {
 
 export default function AdminArchive({ archivedEvents }: { archivedEvents: ArchivedEvent[] }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canManage = hasPermission(props.auth?.admin, 'archives.manage');
     const [restoring, setRestoring] = useState<ArchivedEvent | null>(null);
     const [deleting, setDeleting] = useState<ArchivedEvent | null>(null);
@@ -90,7 +91,7 @@ export default function AdminArchive({ archivedEvents }: { archivedEvents: Archi
                                         <Eye className="h-3.5 w-3.5" /> Lihat Peserta
                                     </Button>
                                     <a
-                                        href={`/admin/statistik/ekspor?format=xlsx&event_id=${ev.id}`}
+                                        href={`${portalBase}/statistik/ekspor?format=xlsx&event_id=${ev.id}`}
                                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#C9D3DE] bg-white px-3 text-xs font-medium text-[#26354B] hover:bg-[#E7ECF1]"
                                     >
                                         <Download className="h-3.5 w-3.5" /> Excel

@@ -46,11 +46,11 @@ export default function PublicGalleries({
 
             <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
                 <div className="mb-8">
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#607D9B]">Arsip Visual</p>
-                    <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#26354B]">
+                    <p className="font-mono text-xs font-bold uppercase tracking-widest text-[var(--ed-accent)]">Arsip Visual</p>
+                    <h1 className="font-display mt-1.5 text-3xl font-extrabold tracking-tight text-[var(--ed-text)]">
                         Dokumentasi Kegiatan OSIS
                     </h1>
-                    <p className="mt-1 text-sm text-[#718096]">
+                    <p className="mt-1 text-sm text-[var(--ed-muted)]">
                         Klik foto mana saja untuk memperbesar dalam tampilan layar penuh.
                     </p>
                 </div>
@@ -62,8 +62,8 @@ export default function PublicGalleries({
                             onClick={() => router.get('/dokumentasi')}
                             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                                 !filters.category
-                                    ? 'bg-[#607D9B] text-[#F7F8FA] shadow-sm'
-                                    : 'border border-[#C9D3DE] bg-[#F7F8FA] text-[#34465B] hover:bg-[#E7ECF1]'
+                                    ? 'bg-[#F4C430] text-[#0B0D0E] shadow-sm'
+                                    : 'border border-[var(--ed-border)] bg-[var(--ed-surface)] text-[var(--ed-text)] hover:border-[#F4C430]/60'
                             }`}
                         >
                             Semua
@@ -75,8 +75,8 @@ export default function PublicGalleries({
                                 onClick={() => router.get('/dokumentasi', { category: cat })}
                                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                                     filters.category === cat
-                                        ? 'bg-[#607D9B] text-[#F7F8FA] shadow-sm'
-                                        : 'border border-[#C9D3DE] bg-[#F7F8FA] text-[#34465B] hover:bg-[#E7ECF1]'
+                                        ? 'bg-[#F4C430] text-[#0B0D0E] shadow-sm'
+                                        : 'border border-[var(--ed-border)] bg-[var(--ed-surface)] text-[var(--ed-text)] hover:border-[#F4C430]/60'
                                 }`}
                             >
                                 {cat}
@@ -95,33 +95,34 @@ export default function PublicGalleries({
                         {items.map((g, idx) => (
                             <Card
                                 key={g.id}
-                                className="group cursor-pointer overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-elevated"
+                                className="group cursor-pointer overflow-hidden border border-[var(--ed-border)] bg-[var(--ed-surface)] transition-all duration-200 hover:-translate-y-1 hover:border-[#F4C430]/60 hover:shadow-elevated"
                                 onClick={() => setActiveIdx(idx)}
                             >
-                                <div className="relative h-56 w-full overflow-hidden bg-[#26354B]">
+                                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#161B22]">
                                     <img
                                         src={storageUrl(g.image_path) || ''}
                                         alt={g.title}
                                         loading="lazy"
+                                        decoding="async"
                                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                                     />
-                                    <div className="absolute inset-0 bg-[#26354B]/0 transition group-hover:bg-[#26354B]/25" />
-                                    <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#26354B]/75 text-[#F7F8FA] opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
+                                    <div className="absolute inset-0 bg-[#0B0D0E]/0 transition group-hover:bg-[#0B0D0E]/25" />
+                                    <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#0B0D0E]/75 text-white opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
                                         <Maximize2 className="h-4 w-4" />
                                     </span>
                                 </div>
                                 <div className="p-4">
-                                    <span className="rounded-full bg-[#DCE3EA] px-2.5 py-0.5 text-[11px] font-bold text-[#26354B]">
+                                    <span className="rounded-full border border-[#F4C430]/35 bg-[#F4C430]/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[var(--ed-accent)]">
                                         {g.category}
                                     </span>
-                                    <h2 className="mt-2 text-sm font-bold text-[#26354B] group-hover:text-[#607D9B]">
+                                    <h2 className="font-display mt-2 text-sm font-bold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
                                         {g.title}
                                     </h2>
                                     {g.description && (
-                                        <p className="mt-1 line-clamp-2 text-xs text-[#718096]">{g.description}</p>
+                                        <p className="mt-1 line-clamp-2 text-xs text-[var(--ed-muted)]">{g.description}</p>
                                     )}
-                                    <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#718096]">
-                                        <Calendar className="h-3 w-3 text-[#607D9B]" />
+                                    <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-[var(--ed-muted)]">
+                                        <Calendar className="h-3 w-3 text-[var(--ed-accent)]" />
                                         {formatDate(g.activity_date)} {g.period ? `• ${g.period.name}` : ''}
                                     </p>
                                 </div>

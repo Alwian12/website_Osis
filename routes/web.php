@@ -15,11 +15,14 @@ use App\Http\Controllers\Admin\CorrespondenceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Admin\ExtracurricularController;
+use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\MeetingMinuteController;
 use App\Http\Controllers\Admin\OrganizationProfileController;
 use App\Http\Controllers\Admin\OrganizationStructureController;
 use App\Http\Controllers\Admin\ParticipantController;
+use App\Http\Controllers\Admin\PollController;
 use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\RegistrationReportController;
 use App\Http\Controllers\Admin\ReportAnalyticsController;
@@ -29,44 +32,20 @@ use App\Http\Controllers\PublicPortal\AspirationPublicController;
 use App\Http\Controllers\PublicPortal\BullyingPublicController;
 use App\Http\Controllers\PublicPortal\CompetitionPublicController;
 use App\Http\Controllers\PublicPortal\EventPublicController;
+use App\Http\Controllers\PublicPortal\ExtracurricularPublicController;
 use App\Http\Controllers\PublicPortal\HomeController;
 use App\Http\Controllers\PublicPortal\OrganizationPublicController;
 use App\Http\Controllers\PublicPortal\ParticipantPublicController;
 use App\Http\Controllers\PublicPortal\PeriodPublicController;
+use App\Http\Controllers\PublicPortal\PollPublicController;
+use App\Http\Controllers\PublicPortal\PublicSearchController;
 use App\Http\Controllers\PublicPortal\ReportPublicController;
 use Illuminate\Support\Facades\Route;
 
 // =====================================================================
 // WEBSITE PUBLIK OSIS SMK NEGERI 1 AIR PUTIH (Tanpa Login)
 // =====================================================================
-Route::get('/sitemap.xml', function () {
-    $staticUrls = [
-        '/', '/profil', '/struktur', '/program-kerja', '/kegiatan',
-        '/lomba', '/periode-pendaftaran', '/peserta', '/berita',
-        '/pengumuman', '/dokumentasi', '/dokumen', '/aspirasi',
-        '/pengaduan-bullying', '/kontak',
-    ];
-
-    $urls = collect($staticUrls)->map(fn ($path) => [
-        'loc' => url($path),
-        'lastmod' => now()->toDateString(),
-    ]);
-
-    \App\Models\Article::published()->latest('published_at')->limit(100)->get(['slug', 'updated_at'])
-        ->each(fn ($a) => $urls->push(['loc' => url('/berita/'.$a->slug), 'lastmod' => $a->updated_at?->toDateString() ?? now()->toDateString()]));
-
-    \App\Models\Announcement::visiblePublicly()->latest('published_at')->limit(100)->get(['slug', 'updated_at'])
-        ->each(fn ($a) => $urls->push(['loc' => url('/pengumuman/'.$a->slug), 'lastmod' => $a->updated_at?->toDateString() ?? now()->toDateString()]));
-
-    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
-    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
-    foreach ($urls as $u) {
-        $xml .= '  <url><loc>'.e($u['loc']).'</loc><lastmod>'.$u['lastmod'].'</lastmod></url>'."\n";
-    }
-    $xml .= '</urlset>';
-
-    return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
-})->name('public.sitemap');
+Route::get('/sitemap.xml', [HomeController::class, 'sitemap'])->name('public.sitemap');
 
 Route::get('/', [HomeController::class, 'index'])->name('public.home');
 
@@ -74,6 +53,15 @@ Route::get('/', [HomeController::class, 'index'])->name('public.home');
 Route::get('/profil', [OrganizationPublicController::class, 'profile'])->name('public.profile');
 Route::get('/struktur', [OrganizationPublicController::class, 'structure'])->name('public.structure');
 Route::get('/program-kerja', [OrganizationPublicController::class, 'programs'])->name('public.programs');
+Route::get('/kalender', [OrganizationPublicController::class, 'calendar'])->name('public.calendar');
+Route::get('/ekstrakurikuler', [ExtracurricularPublicController::class, 'index'])->name('public.extracurriculars');
+Route::get('/polling', [PollPublicController::class, 'index'])->name('public.polls');
+Route::post('/polling/{poll}/vote', [PollPublicController::class, 'vote'])
+    ->middleware('throttle:15,10')
+    ->name('public.polls.vote');
+Route::get('/cari', [PublicSearchController::class, 'search'])
+    ->middleware('throttle:40,1')
+    ->name('public.search');
 Route::get('/berita', [OrganizationPublicController::class, 'articles'])->name('public.articles');
 Route::get('/berita/{slug}', [OrganizationPublicController::class, 'articleDetail'])->name('public.articles.show');
 Route::get('/dokumentasi', [OrganizationPublicController::class, 'galleries'])->name('public.galleries');
@@ -96,12 +84,17 @@ Route::get('/kontak', [OrganizationPublicController::class, 'contact'])->name('p
 Route::get('/kegiatan', [EventPublicController::class, 'index'])->name('public.events');
 Route::get('/lomba', [CompetitionPublicController::class, 'index'])->name('public.competitions');
 Route::get('/lomba/{slug}', [CompetitionPublicController::class, 'show'])->name('public.competitions.show');
+Route::post('/lomba/{slug}/daftar', [CompetitionPublicController::class, 'register'])
+    ->middleware('throttle:6,10')
+    ->name('public.competitions.register');
 Route::get('/periode-pendaftaran', [PeriodPublicController::class, 'index'])->name('public.periods');
 Route::get('/peserta', [ParticipantPublicController::class, 'index'])->name('public.participants');
 Route::get('/pengumuman', [AnnouncementPublicController::class, 'index'])->name('public.announcements');
 Route::get('/pengumuman/{slug}', [AnnouncementPublicController::class, 'show'])->name('public.announcements.show');
 Route::get('/lapor-kesalahan', [ReportPublicController::class, 'create'])->name('public.reports.create');
-Route::post('/lapor-kesalahan', [ReportPublicController::class, 'store'])->name('public.reports.store');
+Route::post('/lapor-kesalahan', [ReportPublicController::class, 'store'])
+    ->middleware('throttle:5,10')
+    ->name('public.reports.store');
 
 // =====================================================================
 // 1 PINTU LOGIN PINTAR (Otomatis diarahkan ke portal masing-masing role)
@@ -129,6 +122,8 @@ $registerSharedSettings = function (): void {
 $registerBullyingModule = function (): void {
     Route::get('/pengaduan-bullying', [BullyingReportController::class, 'index'])
         ->middleware('perm:bullying.view')->name('bullying.index');
+    Route::get('/pengaduan-bullying/ekspor', [BullyingReportController::class, 'exportCsv'])
+        ->middleware('perm:bullying.view')->name('bullying.export');
     Route::post('/pengaduan-bullying/{bullyingReport}/log-view', [BullyingReportController::class, 'logView'])
         ->middleware('perm:bullying.view')->name('bullying.log-view');
     Route::get('/pengaduan-bullying/{bullyingReport}/bukti', [BullyingReportController::class, 'downloadEvidence'])
@@ -161,6 +156,9 @@ $registerOsisFullModules = function (): void {
         Route::post('/struktur-pengurus/pengurus', [OrganizationStructureController::class, 'storeOfficer'])->name('org.officers.store');
         Route::post('/struktur-pengurus/pengurus/{officer}', [OrganizationStructureController::class, 'updateOfficer'])->name('org.officers.update');
         Route::delete('/struktur-pengurus/pengurus/{officer}', [OrganizationStructureController::class, 'destroyOfficer'])->name('org.officers.destroy');
+        Route::post('/struktur-pengurus/pimpinan', [OrganizationStructureController::class, 'storeLeader'])->name('org.leaders.store');
+        Route::post('/struktur-pengurus/pimpinan/{schoolLeader}', [OrganizationStructureController::class, 'updateLeader'])->name('org.leaders.update');
+        Route::delete('/struktur-pengurus/pimpinan/{schoolLeader}', [OrganizationStructureController::class, 'destroyLeader'])->name('org.leaders.destroy');
         Route::post('/struktur-pengurus/divisi', [OrganizationStructureController::class, 'storeDivision'])->name('org.divisions.store');
         Route::post('/struktur-pengurus/periode', [OrganizationStructureController::class, 'storePeriod'])->name('org.periods.store');
     });
@@ -172,6 +170,21 @@ $registerOsisFullModules = function (): void {
         Route::put('/program-kerja/{workProgram}', [WorkProgramController::class, 'update'])->name('programs.update');
         Route::delete('/program-kerja/{workProgram}', [WorkProgramController::class, 'destroy'])->name('programs.destroy');
     });
+    Route::patch('/program-kerja/{workProgram}/disposisi', [WorkProgramController::class, 'pembinaReview'])
+        ->middleware('perm:pembina.review')->name('programs.pembina-review');
+
+    // Keuangan & Kas OSIS (Bendahara kelola penuh; Ketua, Sekretaris, Pembina pantau transparan)
+    Route::middleware('perm:finance.view')->group(function () {
+        Route::get('/keuangan', [FinanceController::class, 'index'])->name('finance.index');
+        Route::get('/keuangan/ekspor', [FinanceController::class, 'exportCsv'])->name('finance.export');
+        Route::get('/keuangan/{financeTransaction}/nota', [FinanceController::class, 'downloadReceipt'])->name('finance.receipt');
+    });
+    Route::middleware('perm:finance.manage')->group(function () {
+        Route::post('/keuangan', [FinanceController::class, 'store'])->name('finance.store');
+        Route::post('/keuangan/iuran', [FinanceController::class, 'saveDues'])->name('finance.dues.save');
+        Route::post('/keuangan/{financeTransaction}', [FinanceController::class, 'update'])->name('finance.update');
+        Route::delete('/keuangan/{financeTransaction}', [FinanceController::class, 'destroy'])->name('finance.destroy');
+    });
 
     // Publikasi: Berita, Galeri, Dokumen
     Route::get('/berita', [ArticleController::class, 'index'])
@@ -180,6 +193,8 @@ $registerOsisFullModules = function (): void {
         Route::post('/berita', [ArticleController::class, 'store'])->name('articles.store');
         Route::post('/berita/{article}', [ArticleController::class, 'update'])->name('articles.update');
     });
+    Route::patch('/berita/{article}/terbitkan', [ArticleController::class, 'publish'])
+        ->middleware('perm:articles.publish')->name('articles.publish');
     Route::delete('/berita/{article}', [ArticleController::class, 'destroy'])
         ->middleware('perm:articles.publish')->name('articles.destroy');
 
@@ -215,6 +230,8 @@ $registerOsisFullModules = function (): void {
         Route::get('/surat/{correspondence}/unduh', [CorrespondenceController::class, 'download'])->name('correspondences.download');
         Route::get('/notulen', [MeetingMinuteController::class, 'index'])->name('minutes.index');
         Route::get('/aspirasi', [AspirationController::class, 'index'])->name('aspirations.index');
+        Route::get('/polling', [PollController::class, 'index'])->name('polls.index');
+        Route::get('/ekstrakurikuler', [ExtracurricularController::class, 'index'])->name('extracurriculars.index');
     });
 
     Route::middleware('perm:reports.export')->group(function () {
@@ -258,10 +275,12 @@ $registerOsisFullModules = function (): void {
         Route::delete('/laporan-kesalahan-bersihkan', [RegistrationReportController::class, 'cleanup'])->name('reports.cleanup');
 
         Route::post('/surat', [CorrespondenceController::class, 'store'])->name('correspondences.store');
+        Route::post('/surat/{correspondence}', [CorrespondenceController::class, 'update'])->name('correspondences.update');
         Route::delete('/surat/{correspondence}', [CorrespondenceController::class, 'destroy'])->name('correspondences.destroy');
 
         Route::post('/notulen', [MeetingMinuteController::class, 'store'])->name('minutes.store');
         Route::put('/notulen/{meetingMinute}', [MeetingMinuteController::class, 'update'])->name('minutes.update');
+        Route::post('/notulen/{meetingMinute}/absensi', [MeetingMinuteController::class, 'saveAttendance'])->name('minutes.attendance');
         Route::delete('/notulen/{meetingMinute}', [MeetingMinuteController::class, 'destroy'])->name('minutes.destroy');
 
         Route::patch('/program-kerja/{workProgram}/approve', [WorkProgramController::class, 'approve'])->name('programs.approve');
@@ -270,7 +289,18 @@ $registerOsisFullModules = function (): void {
         Route::put('/aspirasi/{aspiration}', [AspirationController::class, 'update'])->name('aspirations.update');
         Route::patch('/aspirasi/{aspiration}/arsip', [AspirationController::class, 'toggleArchive'])->name('aspirations.archive');
         Route::delete('/aspirasi/{aspiration}', [AspirationController::class, 'destroy'])->name('aspirations.destroy');
+
+        Route::post('/polling', [PollController::class, 'store'])->name('polls.store');
+        Route::patch('/polling/{poll}/toggle', [PollController::class, 'toggle'])->name('polls.toggle');
+        Route::delete('/polling/{poll}', [PollController::class, 'destroy'])->name('polls.destroy');
+
+        Route::post('/ekstrakurikuler', [ExtracurricularController::class, 'store'])->name('extracurriculars.store');
+        Route::put('/ekstrakurikuler/{extracurricular}', [ExtracurricularController::class, 'update'])->name('extracurriculars.update');
+        Route::delete('/ekstrakurikuler/{extracurricular}', [ExtracurricularController::class, 'destroy'])->name('extracurriculars.destroy');
     });
+
+    Route::patch('/notulen/{meetingMinute}/disposisi', [MeetingMinuteController::class, 'pembinaReview'])
+        ->middleware('perm:pembina.review')->name('minutes.pembina-review');
 
     Route::middleware('perm:archives.manage')->group(function () {
         Route::patch('/kegiatan/{event}/arsip', [EventController::class, 'archive'])->name('events.archive');
@@ -282,6 +312,15 @@ $registerOsisFullModules = function (): void {
 // =====================================================================
 // 7 PORTAL TERPISAH & TERKUNCI KETAT PER PERAN
 // =====================================================================
+
+// Redirect root URL tiap portal (/admin, /ketua, dll.) ke dashboard masing-masing (route:cache safe)
+Route::redirect('/admin', '/admin/dashboard');
+Route::redirect('/ketua', '/ketua/dashboard');
+Route::redirect('/sekretaris', '/sekretaris/dashboard');
+Route::redirect('/bendahara', '/bendahara/dashboard');
+Route::redirect('/sekbid', '/sekbid/dashboard');
+Route::redirect('/bk', '/bk/dashboard');
+Route::redirect('/pembina', '/pembina/dashboard');
 
 // 1. SUPER ADMIN (/admin/*) — Kontrol penuh + Teknis Bullying
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'active.admin', 'portal:admin'])->group(function () use ($registerSharedSettings, $registerOsisFullModules, $registerBullyingModule) {
@@ -325,6 +364,20 @@ Route::prefix('sekbid')->name('sekbid.')->middleware(['auth', 'active.admin', 'p
     Route::middleware('perm:galleries.manage')->group(function () {
         Route::post('/dokumentasi', [GalleryController::class, 'store'])->name('galleries.store');
         Route::delete('/dokumentasi/{gallery}', [GalleryController::class, 'destroy'])->name('galleries.destroy');
+    });
+
+    Route::get('/berita', [ArticleController::class, 'index'])
+        ->middleware('perm:articles.view')->name('articles.index');
+    Route::middleware('perm:articles.create')->group(function () {
+        Route::post('/berita', [ArticleController::class, 'store'])->name('articles.store');
+        Route::post('/berita/{article}', [ArticleController::class, 'update'])->name('articles.update');
+    });
+
+    // Transparansi Kas OSIS (Read-Only untuk Ketua & Anggota Sekbid)
+    Route::middleware('perm:finance.view')->group(function () {
+        Route::get('/keuangan', [FinanceController::class, 'index'])->name('finance.index');
+        Route::get('/keuangan/ekspor', [FinanceController::class, 'exportCsv'])->name('finance.export');
+        Route::get('/keuangan/{financeTransaction}/nota', [FinanceController::class, 'downloadReceipt'])->name('finance.receipt');
     });
 });
 

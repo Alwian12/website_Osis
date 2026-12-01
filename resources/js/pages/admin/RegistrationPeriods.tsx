@@ -111,9 +111,11 @@ export default function AdminRegistrationPeriods({
                     title="Belum ada periode pendaftaran"
                     description="Atur jadwal mulai dan berakhir pendaftaran untuk setiap cabang lomba."
                     action={
-                        <Button onClick={openCreate}>
-                            <Plus className="h-4 w-4" /> Tambah Periode
-                        </Button>
+                        canManage ? (
+                            <Button onClick={openCreate}>
+                                <Plus className="h-4 w-4" /> Tambah Periode
+                            </Button>
+                        ) : undefined
                     }
                 />
             ) : (

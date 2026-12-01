@@ -137,17 +137,22 @@ class ReportAnalyticsController extends Controller
             $filename = "peserta_osis_{$timestamp}.xlsx";
 
             return response()->streamDownload(function () use ($headersRow, $rows) {
-                $tempFile = tempnam(sys_get_temp_dir(), 'osis_xlsx_').'.xlsx';
-                $writer = new XlsxWriter();
-                $writer->openToFile($tempFile);
-                $writer->addRow(Row::fromValues($headersRow));
-                foreach ($rows as $r) {
-                    $writer->addRow(Row::fromValues($r));
-                }
-                $writer->close();
+                $baseTemp = tempnam(sys_get_temp_dir(), 'osis_xlsx_');
+                $tempFile = $baseTemp.'.xlsx';
+                @unlink($baseTemp);
+                try {
+                    $writer = new XlsxWriter();
+                    $writer->openToFile($tempFile);
+                    $writer->addRow(Row::fromValues($headersRow));
+                    foreach ($rows as $r) {
+                        $writer->addRow(Row::fromValues(\App\Support\CsvSanitizer::row($r)));
+                    }
+                    $writer->close();
 
-                readfile($tempFile);
-                @unlink($tempFile);
+                    readfile($tempFile);
+                } finally {
+                    @unlink($tempFile);
+                }
             }, $filename, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ]);
@@ -161,7 +166,7 @@ class ReportAnalyticsController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, $headersRow);
             foreach ($rows as $r) {
-                fputcsv($out, $r);
+                fputcsv($out, \App\Support\CsvSanitizer::row($r));
             }
             fclose($out);
         }, $filename, [

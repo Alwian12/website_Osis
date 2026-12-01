@@ -40,6 +40,10 @@ class Aspiration extends Model
         'ip_hash',
     ];
 
+    protected $hidden = [
+        'ip_hash',
+    ];
+
     protected function casts(): array
     {
         return [

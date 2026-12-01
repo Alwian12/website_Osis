@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Download, Mail, Plus, Search, Trash2, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Download, Mail, Pencil, Plus, Search, Trash2, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
     Button,
@@ -47,11 +47,13 @@ export default function AdminCorrespondences({
     summary: { incoming: number; outgoing: number };
 }) {
     const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const canManage = canManageSecretariat(props.auth?.admin);
 
     const [search, setSearch] = useState(filters.search || '');
     const [typeFilter, setTypeFilter] = useState(filters.type || '');
     const [modalOpen, setModalOpen] = useState(false);
+    const [editing, setEditing] = useState<LetterItem | null>(null);
     const [deleting, setDeleting] = useState<LetterItem | null>(null);
 
     const form = useForm<{
@@ -78,17 +80,53 @@ export default function AdminCorrespondences({
         attachment: null,
     });
 
+    const openCreate = () => {
+        setEditing(null);
+        form.setData({
+            type: 'outgoing',
+            letter_number: '',
+            letter_date: new Date().toISOString().slice(0, 10),
+            subject: '',
+            sender_or_recipient: '',
+            category: 'undangan',
+            status: 'sent',
+            summary: '',
+            period_id: periods[0] ? String(periods[0].id) : '',
+            attachment: null,
+        });
+        setModalOpen(true);
+    };
+
+    const openEdit = (l: LetterItem) => {
+        setEditing(l);
+        form.setData({
+            type: l.type,
+            letter_number: l.letter_number,
+            letter_date: l.letter_date ? l.letter_date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+            subject: l.subject,
+            sender_or_recipient: l.sender_or_recipient,
+            category: l.category || 'umum',
+            status: (l.status as 'draft' | 'sent' | 'received' | 'archived') || 'sent',
+            summary: l.summary || '',
+            period_id: periods[0] ? String(periods[0].id) : '',
+            attachment: null,
+        });
+        setModalOpen(true);
+    };
+
     const applyFilter = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get('/admin/surat', { search, type: typeFilter }, { preserveState: true });
+        router.get(`${portalBase}/surat`, { search, type: typeFilter }, { preserveState: true });
     };
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.post('/admin/surat', {
+        const url = editing ? `${portalBase}/surat/${editing.id}` : `${portalBase}/surat`;
+        form.post(url, {
             forceFormData: true,
             onSuccess: () => {
                 form.reset('letter_number', 'subject', 'sender_or_recipient', 'summary', 'attachment');
+                setEditing(null);
                 setModalOpen(false);
             },
         });
@@ -100,7 +138,7 @@ export default function AdminCorrespondences({
             breadcrumb="Persuratan"
             actions={
                 canManage ? (
-                    <Button size="sm" onClick={() => setModalOpen(true)}>
+                    <Button size="sm" onClick={openCreate}>
                         <Plus className="h-4 w-4" /> Catat Surat Baru
                     </Button>
                 ) : undefined
@@ -199,21 +237,26 @@ export default function AdminCorrespondences({
                                             <div className="inline-flex items-center gap-1.5">
                                                 {l.attachment_path && (
                                                     <a
-                                                        href={`/admin/surat/${l.id}/unduh`}
+                                                        href={`${portalBase}/surat/${l.id}/unduh`}
                                                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C9D3DE] bg-white px-2.5 text-xs font-semibold text-[#26354B] hover:bg-[#E7ECF1]"
                                                     >
                                                         <Download className="h-3.5 w-3.5" /> Berkas
                                                     </a>
                                                 )}
                                                 {canManage && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        className="text-rose-600 hover:bg-rose-50"
-                                                        onClick={() => setDeleting(l)}
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    <>
+                                                        <Button size="sm" variant="outline" onClick={() => openEdit(l)}>
+                                                            <Pencil className="h-3.5 w-3.5" /> Edit
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            className="text-rose-600 hover:bg-rose-50"
+                                                            onClick={() => setDeleting(l)}
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    </>
                                                 )}
                                             </div>
                                         </td>
@@ -227,7 +270,11 @@ export default function AdminCorrespondences({
 
             <Pagination links={letters.links} />
 
-            <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Catat Surat Masuk / Keluar">
+            <Modal
+                open={modalOpen}
+                onClose={() => setModalOpen(false)}
+                title={editing ? 'Edit Data Surat' : 'Catat Surat Masuk / Keluar'}
+            >
                 <form onSubmit={submit} className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>

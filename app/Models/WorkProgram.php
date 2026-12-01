@@ -24,6 +24,10 @@ class WorkProgram extends Model
         'status',
         'is_featured',
         'is_public',
+        'pembina_note',
+        'pembina_status',
+        'pembina_reviewed_at',
+        'pembina_reviewed_by',
         'created_by',
     ];
 
@@ -34,7 +38,13 @@ class WorkProgram extends Model
             'progress_percent' => 'integer',
             'is_featured' => 'boolean',
             'is_public' => 'boolean',
+            'pembina_reviewed_at' => 'datetime',
         ];
+    }
+
+    public function pembinaReviewer(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'pembina_reviewed_by');
     }
 
     public function period(): BelongsTo

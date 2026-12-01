@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
     Menu,
     X,
@@ -19,6 +18,9 @@ import {
     ShieldAlert,
     Sun,
     Moon,
+    Search,
+    Vote,
+    Sparkles,
 } from 'lucide-react';
 import { SharedPageProps } from '@/types';
 import { cn } from '@/lib/utils';
@@ -32,6 +34,9 @@ interface SubMenuItem {
 }
 
 const INFO_MENU: SubMenuItem[] = [
+    { label: 'Kalender Agenda OSIS', desc: 'Jadwal kegiatan, proker & lomba dalam 1 kalender', href: '/kalender', icon: CalendarRange },
+    { label: 'Ekstrakurikuler & Prestasi', desc: 'Daftar ekskul SMKN 1 Air Putih & papan prestasi siswa', href: '/ekstrakurikuler', icon: Sparkles },
+    { label: 'Polling Siswa', desc: 'Suarakan pilihanmu untuk kegiatan & lomba OSIS', href: '/polling', icon: Vote },
     { label: 'Berita & Liputan', desc: 'Kabar kegiatan dan prestasi siswa SMKN 1 Air Putih', href: '/berita', icon: Newspaper },
     { label: 'Pengumuman Resmi', desc: 'Edaran & informasi penting dari pengurus OSIS', href: '/pengumuman', icon: Megaphone },
     { label: 'Dokumen & AD/ART', desc: 'Berkas dan panduan resmi yang dapat diunduh', href: '/dokumen', icon: FileText },
@@ -51,14 +56,46 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     const { theme, toggleTheme } = usePublicTheme();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [openDropdown, setOpenDropdown] = useState<'info' | 'lomba' | null>(null);
-    const navRef = useRef<HTMLDivElement>(null);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchLoading, setSearchLoading] = useState(false);
+    const [searchResults, setSearchResults] = useState<
+        Array<{ type: string; title: string; subtitle: string; href: string }>
+    >([]);
+    const navRef = useRef<HTMLElement>(null);
     const tapCountRef = useRef(0);
     const tapTimerRef = useRef<number | null>(null);
 
     useEffect(() => {
         setOpenDropdown(null);
         setMobileOpen(false);
+        setSearchOpen(false);
     }, [url]);
+
+    useEffect(() => {
+        const q = searchQuery.trim();
+        if (!searchOpen || q.length < 2) {
+            setSearchResults([]);
+            setSearchLoading(false);
+            return;
+        }
+        const controller = new AbortController();
+        setSearchLoading(true);
+        const timer = window.setTimeout(() => {
+            fetch(`/cari?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+                .then((res) => res.json())
+                .then((data) => {
+                    setSearchResults(data.results || []);
+                    setSearchLoading(false);
+                })
+                .catch(() => setSearchLoading(false));
+        }, 220);
+
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [searchQuery, searchOpen]);
 
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -70,6 +107,11 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             if (e.key === 'Escape') {
                 setOpenDropdown(null);
                 setMobileOpen(false);
+                setSearchOpen(false);
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setSearchOpen((prev) => !prev);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -108,56 +150,114 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 
     const isGroupActive = (items: SubMenuItem[]) => items.some((i) => url.startsWith(i.href));
 
-    const DropdownPanel = ({
+    interface MegaPromo {
+        eyebrow: string;
+        headline: string;
+        subtitle: string;
+        ctaLabel: string;
+        ctaHref: string;
+    }
+
+    const MEGA_PROMOS: Record<'info' | 'lomba', MegaPromo> = {
+        info: {
+            eyebrow: 'OSIS SMKN 1 Air Putih • 2026/2027',
+            headline: 'Publikasi & Layanan Siswa',
+            subtitle: 'Jelajahi berita, kalender agenda, ekstrakurikuler, polling siswa, dokumen resmi, hingga kanal rahasia BK.',
+            ctaLabel: 'Lihat Semua Berita',
+            ctaHref: '/berita',
+        },
+        lomba: {
+            eyebrow: 'Ajang Prestasi Antar Kelas',
+            headline: 'Portal Lomba & Kegiatan',
+            subtitle: 'Pantau seluruh cabang lomba aktif, daftar online mandiri, cek status kelas, dan laporkan kesalahan data.',
+            ctaLabel: 'Semua Cabang Lomba',
+            ctaHref: '/lomba',
+        },
+    };
+
+    const MegaMenuPanel = ({
+        kind,
         items,
-        align = 'left',
     }: {
+        kind: 'info' | 'lomba';
         items: SubMenuItem[];
-        align?: 'left' | 'right';
-    }) => (
-        <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 4 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={cn(
-                'absolute top-full z-50 mt-2.5 w-76 overflow-hidden rounded-[8px] border border-[var(--ed-border)] bg-[var(--ed-surface)] p-1.5 shadow-elevated',
-                align === 'right' ? 'right-0' : 'left-0'
-            )}
-        >
-            <div className="divide-y divide-[var(--ed-border)]/60">
-                {items.map((item) => {
-                    const Icon = item.icon;
-                    const active = url.startsWith(item.href);
-                    return (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setOpenDropdown(null)}
-                            className={cn(
-                                'group flex items-start gap-3 rounded-[6px] px-3 py-2.5 transition-colors',
-                                active ? 'bg-[var(--ed-surface-alt)] text-[var(--ed-accent)]' : 'hover:bg-[var(--ed-surface-alt)]'
-                            )}
-                        >
-                            <Icon
-                                className={cn(
-                                    'mt-0.5 h-4 w-4 shrink-0 transition-colors',
-                                    active ? 'text-[var(--ed-accent)]' : 'text-[var(--ed-steel)] group-hover:text-[var(--ed-accent)]'
-                                )}
-                            />
-                            <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
-                                    {item.label}
-                                </p>
-                                <p className="mt-0.5 text-[11px] leading-snug text-[var(--ed-muted)]">{item.desc}</p>
-                            </div>
-                            <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ed-accent)] opacity-0 transition group-hover:opacity-100" />
-                        </Link>
-                    );
-                })}
+    }) => {
+        const promo = MEGA_PROMOS[kind];
+        return (
+            <div className="absolute inset-x-4 top-full z-50 mx-auto mt-2 max-w-5xl overflow-hidden rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-surface)] shadow-2xl">
+                <div className="grid grid-cols-1 md:grid-cols-12">
+                    {/* Left Featured Spotlight Card (matching reference layout) */}
+                    <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0B1020] via-[#131A2C] to-[#1A2236] p-7 text-white md:col-span-4">
+                        <div className="relative">
+                            <span className="inline-block font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+                                {promo.eyebrow}
+                            </span>
+                            <h3 className="font-display mt-3 text-2xl font-extrabold leading-tight tracking-tight text-white">
+                                {promo.headline}
+                            </h3>
+                            <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+                                {promo.subtitle}
+                            </p>
+                        </div>
+
+                        <div className="relative mt-6">
+                            <Link
+                                href={promo.ctaHref}
+                                onClick={() => setOpenDropdown(null)}
+                                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#F4C430] px-5 text-xs font-extrabold text-[#0B0D0E] shadow-md transition hover:bg-[#e5b520]"
+                            >
+                                {promo.ctaLabel}
+                                <ArrowUpRight className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* Right Spacious Multi-Column Grid */}
+                    <div className="grid grid-cols-1 gap-2 p-5 sm:grid-cols-2 md:col-span-8 md:p-6">
+                        {items.map((item) => {
+                            const Icon = item.icon;
+                            const active = url.startsWith(item.href);
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    onClick={() => setOpenDropdown(null)}
+                                    className={cn(
+                                        'group flex items-start gap-3.5 rounded-xl border p-3.5 transition-all',
+                                        active
+                                            ? 'border-[#F4C430]/50 bg-[var(--ed-surface-alt)]'
+                                            : 'border-transparent hover:border-[var(--ed-border)] hover:bg-[var(--ed-surface-alt)]'
+                                    )}
+                                >
+                                    <div
+                                        className={cn(
+                                            'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors',
+                                            active
+                                                ? 'border-[#F4C430]/40 bg-[#F4C430]/15 text-[var(--ed-accent)]'
+                                                : 'border-[var(--ed-border)] bg-[var(--ed-bg)] text-[var(--ed-steel)] group-hover:border-[#F4C430]/40 group-hover:text-[var(--ed-accent)]'
+                                        )}
+                                    >
+                                        <Icon className="h-4 w-4" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-sm font-bold text-[var(--ed-text)] group-hover:text-[var(--ed-accent)]">
+                                                {item.label}
+                                            </p>
+                                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--ed-accent)] opacity-0 transition group-hover:opacity-100" />
+                                        </div>
+                                        <p className="mt-0.5 text-xs leading-snug text-[var(--ed-muted)]">
+                                            {item.desc}
+                                        </p>
+                                    </div>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </div>
             </div>
-        </motion.div>
-    );
+        );
+    };
 
     const navLinkClass = (active: boolean) =>
         cn(
@@ -173,11 +273,11 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             )}
         >
             {/* SWISS EDITORIAL NAVBAR — LIGHT & DARK MODE */}
-            <header className="sticky top-0 z-40 border-b border-[var(--ed-border)] bg-[var(--ed-surface)]/95 backdrop-blur-md">
-                <div
-                    ref={navRef}
-                    className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
-                >
+            <header
+                ref={navRef}
+                className="sticky top-0 z-40 border-b border-[var(--ed-border)] bg-[var(--ed-surface)]"
+            >
+                <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                     {/* Identitas Resmi Sekolah & OSIS */}
                     <Link href="/" className="group flex shrink-0 items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[var(--ed-border)] bg-[var(--ed-surface-alt)] p-1 transition-colors group-hover:border-[#F4C430]">
@@ -233,9 +333,6 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                                     <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F4C430]" />
                                 )}
                             </button>
-                            <AnimatePresence>
-                                {openDropdown === 'info' && <DropdownPanel items={INFO_MENU} />}
-                            </AnimatePresence>
                         </div>
 
                         <Link href="/dokumentasi" className={navLinkClass(url.startsWith('/dokumentasi'))}>
@@ -260,13 +357,21 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                                     <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F4C430]" />
                                 )}
                             </button>
-                            <AnimatePresence>
-                                {openDropdown === 'lomba' && <DropdownPanel items={LOMBA_MENU} align="right" />}
-                            </AnimatePresence>
                         </div>
 
-                        {/* Theme Switcher + CTA Aspirasi */}
+                        {/* Search + Theme Switcher + CTA Aspirasi */}
                         <div className="ml-1 flex items-center gap-2 border-l border-[var(--ed-border)] pl-3.5">
+                            <button
+                                type="button"
+                                onClick={() => setSearchOpen(true)}
+                                title="Cari cepat (Ctrl + K)"
+                                aria-label="Buka pencarian cepat"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--ed-border)] bg-[var(--ed-surface-alt)] px-2.5 text-xs text-[var(--ed-muted)] transition hover:border-[#F4C430] hover:text-[var(--ed-text)]"
+                            >
+                                <Search className="h-3.5 w-3.5" />
+                                <span className="hidden font-mono text-[10px] xl:inline">Ctrl+K</span>
+                            </button>
+
                             <button
                                 type="button"
                                 onClick={toggleTheme}
@@ -302,8 +407,16 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                         </div>
                     </nav>
 
-                    {/* Mobile Theme Toggle + Hamburger */}
+                    {/* Mobile Search + Theme Toggle + Hamburger */}
                     <div className="flex items-center gap-2 lg:hidden">
+                        <button
+                            type="button"
+                            onClick={() => setSearchOpen(true)}
+                            aria-label="Cari cepat"
+                            className="inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[var(--ed-border)] bg-[var(--ed-surface-alt)] text-[var(--ed-text)]"
+                        >
+                            <Search className="h-4 w-4" />
+                        </button>
                         <button
                             type="button"
                             onClick={toggleTheme}
@@ -323,15 +436,15 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                     </div>
                 </div>
 
+                {/* Desktop Wide Mega-Menu Layer (Publikasi & Lomba) */}
+                <div className="hidden lg:block">
+                    {openDropdown === 'info' && <MegaMenuPanel kind="info" items={INFO_MENU} />}
+                    {openDropdown === 'lomba' && <MegaMenuPanel kind="lomba" items={LOMBA_MENU} />}
+                </div>
+
                 {/* Mobile Drawer */}
-                <AnimatePresence>
-                    {mobileOpen && (
-                        <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="overflow-hidden border-t border-[var(--ed-border)] bg-[var(--ed-surface)] lg:hidden"
-                        >
+                {mobileOpen && (
+                    <div className="overflow-hidden border-t border-[var(--ed-border)] bg-[var(--ed-surface)] lg:hidden">
                             <div className="max-h-[82vh] space-y-5 overflow-y-auto px-5 py-6">
                                 <div className="grid grid-cols-2 gap-2">
                                     {[
@@ -395,7 +508,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                                     </Link>
                                     {props.auth?.admin && (
                                         <Link
-                                            href="/admin/dashboard"
+                                            href={`/${props.auth.admin.portal_prefix || 'admin'}/dashboard`}
                                             className="flex h-10 items-center justify-center gap-2 rounded-[6px] border border-[var(--ed-border)] bg-[var(--ed-surface-alt)] font-mono text-xs uppercase tracking-wider text-[var(--ed-text)]"
                                         >
                                             <ShieldCheck className="h-4 w-4 text-[var(--ed-accent)]" /> Dashboard Pengurus
@@ -403,9 +516,8 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                                     )}
                                 </div>
                             </div>
-                        </motion.div>
+                        </div>
                     )}
-                </AnimatePresence>
             </header>
 
             <main className="flex-1">{children}</main>
@@ -495,6 +607,96 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                     </div>
                 </div>
             </footer>
+
+            {/* Global Search Modal (Ctrl + K) */}
+            {searchOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 p-4 pt-20"
+                    onClick={() => setSearchOpen(false)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-surface)] shadow-2xl"
+                    >
+                            <div className="flex items-center gap-3 border-b border-[var(--ed-border)] px-4 py-3">
+                                <Search className="h-4 w-4 shrink-0 text-[var(--ed-accent)]" />
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder="Cari berita, lomba, pengumuman, ekskul, dokumen, atau nama pengurus..."
+                                    autoFocus
+                                    className="w-full bg-transparent text-sm text-[var(--ed-text)] placeholder:text-[var(--ed-muted)] focus:outline-none"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchOpen(false)}
+                                    className="rounded-md border border-[var(--ed-border)] px-2 py-0.5 font-mono text-[10px] text-[var(--ed-muted)] hover:text-[var(--ed-text)]"
+                                >
+                                    ESC
+                                </button>
+                            </div>
+
+                            <div className="max-h-[60vh] overflow-y-auto p-2">
+                                {searchQuery.trim().length < 2 ? (
+                                    <div className="p-4">
+                                        <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ed-muted)]">
+                                            Akses Cepat
+                                        </p>
+                                        <div className="mt-2.5 grid grid-cols-2 gap-2">
+                                            {[
+                                                { label: 'Kalender Agenda OSIS', href: '/kalender' },
+                                                { label: 'Ekstrakurikuler & Prestasi', href: '/ekstrakurikuler' },
+                                                { label: 'Polling Siswa', href: '/polling' },
+                                                { label: 'Cabang Lomba & Daftar', href: '/lomba' },
+                                                { label: 'Cek Status Peserta', href: '/peserta' },
+                                                { label: 'Pengaduan Bullying (BK)', href: '/pengaduan-bullying' },
+                                            ].map((qLink) => (
+                                                <Link
+                                                    key={qLink.href}
+                                                    href={qLink.href}
+                                                    onClick={() => setSearchOpen(false)}
+                                                    className="flex items-center justify-between rounded-lg border border-[var(--ed-border)] bg-[var(--ed-bg)] px-3 py-2 text-xs font-semibold text-[var(--ed-text)] transition hover:border-[#F4C430]"
+                                                >
+                                                    <span>{qLink.label}</span>
+                                                    <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ed-muted)]" />
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ) : searchLoading ? (
+                                    <p className="py-8 text-center text-xs text-[var(--ed-muted)]">Mencari di seluruh web OSIS...</p>
+                                ) : searchResults.length === 0 ? (
+                                    <p className="py-8 text-center text-xs text-[var(--ed-muted)]">
+                                        Tidak ditemukan hasil untuk &ldquo;{searchQuery}&rdquo;.
+                                    </p>
+                                ) : (
+                                    <div className="divide-y divide-[var(--ed-border)]">
+                                        {searchResults.map((res, idx) => (
+                                            <Link
+                                                key={`${res.href}-${idx}`}
+                                                href={res.href}
+                                                onClick={() => setSearchOpen(false)}
+                                                className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition hover:bg-[var(--ed-surface-alt)]"
+                                            >
+                                                <div className="min-w-0">
+                                                    <span className="inline-block rounded bg-[#F4C430]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[var(--ed-accent)]">
+                                                        {res.type}
+                                                    </span>
+                                                    <p className="mt-1 truncate text-sm font-semibold text-[var(--ed-text)]">
+                                                        {res.title}
+                                                    </p>
+                                                    <p className="truncate text-xs text-[var(--ed-muted)]">{res.subtitle}</p>
+                                                </div>
+                                                <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ed-muted)]" />
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
         </div>
     );
 }

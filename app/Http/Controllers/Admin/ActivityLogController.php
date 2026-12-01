@@ -13,7 +13,15 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request): Response
     {
+        /** @var Admin $currentAdmin */
+        $currentAdmin = $request->user();
+        $canSeeBullying = $currentAdmin->canAccessBullying();
+
         $query = ActivityLog::with('admin:id,name,role');
+
+        if (! $canSeeBullying) {
+            $query->where('activity_type', 'not like', 'bullying.%');
+        }
 
         if ($search = $request->string('search')->toString()) {
             $query->where(function ($q) use ($search) {
@@ -30,9 +38,14 @@ class ActivityLogController extends Controller
             $query->where('activity_type', 'like', "{$type}%");
         }
 
+        $adminsQuery = Admin::orderBy('name');
+        if (! $canSeeBullying) {
+            $adminsQuery->where('role', '!=', 'guru_bk');
+        }
+
         return Inertia::render('admin/ActivityLogs', [
             'logs' => $query->latest()->paginate(20)->withQueryString(),
-            'admins' => Admin::orderBy('name')->get(['id', 'name', 'role']),
+            'admins' => $adminsQuery->get(['id', 'name', 'role']),
             'filters' => $request->only(['search', 'admin_id', 'activity_type']),
         ]);
     }

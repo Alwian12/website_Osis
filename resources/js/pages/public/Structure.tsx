@@ -5,6 +5,11 @@ import PublicLayout from '@/layouts/PublicLayout';
 import { EmptyState, Select } from '@/components/ui/primitives';
 import { Reveal } from '@/components/shared/MotionPrimitives';
 import { cn, storageUrl } from '@/lib/utils';
+import {
+    DEFAULT_SCHOOL_LEADERSHIP,
+    resolveLeaderPhoto,
+    SchoolLeaderItem,
+} from '@/lib/schoolLeadership';
 
 interface Officer {
     id: number;
@@ -143,11 +148,14 @@ export default function PublicStructure({
     periods,
     selectedPeriod,
     divisions,
+    schoolLeaders = [],
 }: {
     periods: Array<{ id: number; name: string; theme?: string | null; is_current: boolean }>;
     selectedPeriod?: { id: number; name: string; theme?: string | null } | null;
     divisions: Division[];
+    schoolLeaders?: SchoolLeaderItem[];
 }) {
+    const activeLeaders = schoolLeaders.length > 0 ? schoolLeaders : DEFAULT_SCHOOL_LEADERSHIP;
     const [selectedOfficer, setSelectedOfficer] = useState<{ officer: Officer; divisionName: string } | null>(null);
 
     const populatedDivisions = useMemo(() => divisions.filter((d) => d.officers.length > 0), [divisions]);
@@ -240,6 +248,12 @@ export default function PublicStructure({
                     {/* Quick Jump Anchor Pills */}
                     {populatedDivisions.length > 1 && (
                         <div className="mt-8 flex flex-wrap gap-2">
+                            <a
+                                href="#pimpinan-sekolah"
+                                className="rounded-full border border-[#F4C430]/50 bg-[#F4C430]/15 px-3.5 py-1.5 text-xs font-semibold text-[#FDE68A] transition hover:bg-[#F4C430]/25"
+                            >
+                                Pimpinan &amp; Pembina
+                            </a>
                             {populatedDivisions.map((div, idx) => (
                                 <a
                                     key={div.id}
@@ -255,6 +269,138 @@ export default function PublicStructure({
             </section>
 
             <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+                {/* ============================================================
+                    PUNCAK BAGAN: PIMPINAN & PEMBINA SEKOLAH
+                   ============================================================ */}
+                <section id="pimpinan-sekolah" className="mb-12 scroll-mt-24">
+                    <Reveal>
+                        <div className="mb-8 text-center">
+                            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--ed-accent)]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#F4C430]" />
+                                Pelindung, Pengarah &amp; Pembina
+                            </span>
+                            <h2 className="mt-2 text-2xl font-extrabold text-[var(--ed-text)] sm:text-3xl">
+                                Pimpinan &amp; Pembina Sekolah
+                            </h2>
+                            <p className="mx-auto mt-1.5 max-w-xl text-sm text-[var(--ed-text-2)]">
+                                Penanggung jawab dan pembina resmi Organisasi Siswa Intra Sekolah SMK Negeri 1 Air Putih.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col items-center">
+                            {/* Tingkat 1: Kepala Sekolah */}
+                            {activeLeaders[0] && (() => {
+                                const kepsek = activeLeaders[0];
+                                const photo = resolveLeaderPhoto(kepsek.photo);
+                                return (
+                                    <div className="w-full max-w-[270px] overflow-hidden rounded-2xl border-2 border-[#F4C430]/60 bg-[var(--ed-surface)] shadow-soft">
+                                        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--ed-surface-alt)]">
+                                            {photo ? (
+                                                <img
+                                                    src={photo}
+                                                    alt={`${kepsek.role_title} — ${kepsek.full_name}`}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="h-full w-full object-cover object-top"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center font-display text-4xl font-bold text-[var(--ed-muted)]">
+                                                    {getInitials(kepsek.full_name)}
+                                                </div>
+                                            )}
+                                            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#F4C430] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
+                                                <Crown className="h-3 w-3" /> {kepsek.role_title}
+                                            </span>
+                                        </div>
+                                        <div className="p-4 text-center">
+                                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ed-accent)]">
+                                                {kepsek.tier_label}
+                                            </p>
+                                            <h3 className="mt-1 text-base font-bold text-[var(--ed-text)]">
+                                                {kepsek.full_name}
+                                            </h3>
+                                            {kepsek.unit && (
+                                                <p className="mt-0.5 text-xs text-[var(--ed-text-2)]">{kepsek.unit}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+
+                            {/* Garis Bagan Turun dari Kepsek ke Kesiswaan & Pembina */}
+                            {activeLeaders.length > 1 && (
+                                <>
+                                    <div className="flex flex-col items-center">
+                                        <div className="h-8 w-0.5 bg-[#8FA4B8]" />
+                                        <div className="hidden h-0.5 w-[310px] bg-[#8FA4B8] sm:block" />
+                                    </div>
+
+                                    {/* Tingkat 2: Waka Kesiswaan & Pembina OSIS */}
+                                    <div
+                                        className={cn(
+                                            'grid w-full gap-6',
+                                            activeLeaders.length === 2
+                                                ? 'max-w-[270px] grid-cols-1'
+                                                : activeLeaders.length === 3
+                                                  ? 'max-w-xl grid-cols-1 sm:grid-cols-2'
+                                                  : 'max-w-4xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                                        )}
+                                    >
+                                        {activeLeaders.slice(1).map((leader, idx) => {
+                                            const photo = resolveLeaderPhoto(leader.photo);
+                                            return (
+                                                <div key={leader.id ?? leader.role_key ?? idx} className="flex flex-col items-center">
+                                                    <div className="hidden h-5 w-0.5 bg-[#8FA4B8] sm:block" />
+                                                    <div className="w-full max-w-[260px] overflow-hidden rounded-2xl border border-[var(--ed-border)] bg-[var(--ed-surface)] shadow-card">
+                                                        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--ed-surface-alt)]">
+                                                            {photo ? (
+                                                                <img
+                                                                    src={photo}
+                                                                    alt={`${leader.role_title} — ${leader.full_name}`}
+                                                                    loading="lazy"
+                                                                    decoding="async"
+                                                                    className="h-full w-full object-cover object-top"
+                                                                />
+                                                            ) : (
+                                                                <div className="flex h-full w-full items-center justify-center font-display text-4xl font-bold text-[var(--ed-muted)]">
+                                                                    {getInitials(leader.full_name)}
+                                                                </div>
+                                                            )}
+                                                            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#1E3A5F] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                                                <Shield className="h-3 w-3" /> {leader.role_title}
+                                                            </span>
+                                                        </div>
+                                                        <div className="p-4 text-center">
+                                                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ed-accent)]">
+                                                                {leader.tier_label}
+                                                            </p>
+                                                            <h3 className="mt-1 text-base font-bold text-[var(--ed-text)]">
+                                                                {leader.full_name}
+                                                            </h3>
+                                                            {leader.unit && (
+                                                                <p className="mt-0.5 text-xs text-[var(--ed-text-2)]">{leader.unit}</p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Garis Bagan Turun Menuju Badan Pengurus Harian OSIS */}
+                            <div className="mt-2 flex flex-col items-center">
+                                <div className="h-10 w-0.5 bg-gradient-to-b from-[#8FA4B8] to-[#F4C430]" />
+                                <span className="rounded-full border border-[var(--ed-border)] bg-[var(--ed-surface-alt)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ed-text-2)]">
+                                    Garis Koordinasi &amp; Pembinaan OSIS
+                                </span>
+                                <div className="h-6 w-0.5 bg-[#8FA4B8]" />
+                            </div>
+                        </div>
+                    </Reveal>
+                </section>
+
                 {populatedDivisions.length === 0 ? (
                     <EmptyState
                         title="Struktur pengurus belum dipublikasikan"

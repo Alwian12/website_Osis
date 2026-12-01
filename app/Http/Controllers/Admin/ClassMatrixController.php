@@ -359,17 +359,22 @@ class ClassMatrixController extends Controller
         $filename = 'matriks_kelas_osis_'.Carbon::now()->format('Ymd_His').'.xlsx';
 
         return response()->streamDownload(function () use ($headers, $rows) {
-            $tempFile = tempnam(sys_get_temp_dir(), 'osis_matrix_').'.xlsx';
-            $writer = new XlsxWriter();
-            $writer->openToFile($tempFile);
-            $writer->addRow(Row::fromValues($headers));
-            foreach ($rows as $r) {
-                $writer->addRow(Row::fromValues($r));
-            }
-            $writer->close();
+            $baseTemp = tempnam(sys_get_temp_dir(), 'osis_matrix_');
+            $tempFile = $baseTemp.'.xlsx';
+            @unlink($baseTemp);
+            try {
+                $writer = new XlsxWriter();
+                $writer->openToFile($tempFile);
+                $writer->addRow(Row::fromValues($headers));
+                foreach ($rows as $r) {
+                    $writer->addRow(Row::fromValues(\App\Support\CsvSanitizer::row($r)));
+                }
+                $writer->close();
 
-            readfile($tempFile);
-            @unlink($tempFile);
+                readfile($tempFile);
+            } finally {
+                @unlink($tempFile);
+            }
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);

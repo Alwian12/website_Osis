@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Download, Printer } from 'lucide-react';
+import { SharedPageProps } from '@/types';
 import {
     ResponsiveContainer,
     BarChart,
@@ -42,17 +43,19 @@ export default function AdminAnalytics({
         participants_count: number;
     }>;
 }) {
+    const { props } = usePage<SharedPageProps>();
+    const portalBase = `/${props.auth?.admin?.portal_prefix || 'admin'}`;
     const [eventId, setEventId] = useState(filters.event_id || '');
 
     const handleEventChange = (val: string) => {
         setEventId(val);
-        router.get('/admin/statistik', { event_id: val }, { preserveState: true, replace: true });
+        router.get(`${portalBase}/statistik`, { event_id: val }, { preserveState: true, replace: true });
     };
 
     const exportHref = (format: 'xlsx' | 'csv') => {
         const params = new URLSearchParams({ format });
         if (eventId) params.set('event_id', eventId);
-        return `/admin/statistik/ekspor?${params.toString()}`;
+        return `${portalBase}/statistik/ekspor?${params.toString()}`;
     };
 
     return (

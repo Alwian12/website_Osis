@@ -1,7 +1,6 @@
 import '../css/app.css';
 
 import { createInertiaApp, router } from '@inertiajs/react';
-import { MotionConfig } from 'framer-motion';
 import { createRoot } from 'react-dom/client';
 import { Toaster, toast } from 'sonner';
 
@@ -67,10 +66,10 @@ createInertiaApp({
 
         const root = createRoot(el);
         root.render(
-            <MotionConfig reducedMotion="user">
+            <>
                 <App {...props} />
                 <Toaster position="top-right" richColors closeButton duration={3500} />
-            </MotionConfig>
+            </>
         );
     },
     progress: {

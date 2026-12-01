@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Admin;
+use App\Models\Article;
 use App\Models\BullyingReport;
 use App\Models\Competition;
 use App\Models\Event;
+use App\Models\FinanceDue;
 use App\Models\MediaGallery;
+use App\Models\MeetingAttendance;
 use App\Models\OfficerProfile;
+use App\Models\OrganizationPeriod;
 use App\Models\Participant;
 use App\Models\RegistrationReport;
 use App\Models\WorkProgram;
@@ -44,32 +49,147 @@ class DashboardController extends Controller
             ]);
         }
 
-        // Dedicated clean workspace dashboard for Ketua Sekbid & Anggota Sekbid
+        // Dedicated distinct workspace dashboards for Ketua Sekbid (Coordinator) vs Anggota Sekbid (Member)
         if (in_array($admin->role, ['ketua_bidang', 'anggota_bidang'], true)) {
+            $isKetuaBidang = $admin->role === 'ketua_bidang';
+            $currentPeriodId = OrganizationPeriod::where('is_current', true)->value('id');
+
             $officerProfile = OfficerProfile::with('division:id,name')
                 ->where('admin_id', $admin->id)
                 ->latest('id')
                 ->first();
 
-            $divisionPrograms = WorkProgram::where('division_id', $admin->division_id)
+            $divisionId = $admin->division_id ?: $officerProfile?->division_id;
+
+            $divisionPrograms = WorkProgram::where('division_id', $divisionId)
                 ->latest()
-                ->get(['id', 'name', 'status', 'progress_percent', 'is_public', 'target_date']);
+                ->get(['id', 'name', 'status', 'progress_percent', 'is_public', 'target_date', 'pic_name', 'pembina_status', 'pembina_note']);
 
             $divisionGalleries = MediaGallery::with('uploader:id,name')
-                ->whereHas('uploader', function ($q) use ($admin) {
-                    if ($admin->division_id) {
-                        $q->where('division_id', $admin->division_id);
+                ->whereHas('uploader', function ($q) use ($admin, $divisionId) {
+                    if ($divisionId) {
+                        $q->where('division_id', $divisionId);
                     } else {
                         $q->where('id', $admin->id);
                     }
                 })
                 ->latest()
-                ->limit(6)
                 ->get(['id', 'title', 'category', 'image_path', 'is_public', 'activity_date', 'uploaded_by']);
+
+            $divisionArticles = Article::with('author:id,name')
+                ->whereHas('author', function ($q) use ($admin, $divisionId) {
+                    if ($divisionId) {
+                        $q->where('division_id', $divisionId);
+                    } else {
+                        $q->where('id', $admin->id);
+                    }
+                })
+                ->latest()
+                ->get(['id', 'title', 'category', 'status', 'author_id', 'created_at']);
+
+            // Personal meeting attendance & monthly cash dues for this officer
+            $myAttendanceRecords = $officerProfile
+                ? MeetingAttendance::where('officer_profile_id', $officerProfile->id)->get(['status'])
+                : collect();
+            $myAttTotal = $myAttendanceRecords->count();
+            $myAttHadir = $myAttendanceRecords->where('status', 'hadir')->count();
+
+            $now = now();
+            $myDue = $officerProfile
+                ? FinanceDue::where('officer_profile_id', $officerProfile->id)
+                    ->where('year', $now->year)
+                    ->where('month', $now->month)
+                    ->first(['status', 'amount', 'paid_at'])
+                : null;
+
+            $myUploads = $divisionGalleries->where('uploaded_by', $admin->id)->values();
+            $myArticles = $divisionArticles->where('author_id', $admin->id)->values();
+
+            $personalStats = [
+                'my_uploads_total' => $myUploads->count(),
+                'my_uploads_approved' => $myUploads->where('is_public', true)->count(),
+                'my_uploads_pending' => $myUploads->where('is_public', false)->count(),
+                'my_articles_total' => $myArticles->count(),
+                'my_articles_published' => $myArticles->where('status', 'published')->count(),
+                'my_articles_pending' => $myArticles->where('status', '!=', 'published')->count(),
+                'attendance' => [
+                    'hadir' => $myAttHadir,
+                    'izin' => $myAttendanceRecords->where('status', 'izin')->count(),
+                    'sakit' => $myAttendanceRecords->where('status', 'sakit')->count(),
+                    'alfa' => $myAttendanceRecords->where('status', 'alfa')->count(),
+                    'total' => $myAttTotal,
+                    'rate' => $myAttTotal > 0 ? (int) round(($myAttHadir / $myAttTotal) * 100) : null,
+                ],
+                'current_due' => [
+                    'month_label' => $now->translatedFormat('F Y'),
+                    'status' => $myDue?->status ?? 'unpaid',
+                    'amount' => $myDue?->amount ?? 10000,
+                ],
+            ];
+
+            // Exclusive Coordinator Panel for Ketua Sekbid: Monitor all team members in their division
+            $teamMembers = [];
+            $coordinator = null;
+
+            if ($isKetuaBidang && $divisionId) {
+                $profiles = OfficerProfile::where('division_id', $divisionId)
+                    ->when($currentPeriodId, fn ($q) => $q->where('period_id', $currentPeriodId))
+                    ->orderBy('sort_order')
+                    ->orderBy('full_name')
+                    ->get(['id', 'admin_id', 'full_name', 'position_title', 'class_name', 'photo', 'hobby', 'responsibilities']);
+
+                $attByOfficer = MeetingAttendance::whereIn('officer_profile_id', $profiles->pluck('id'))
+                    ->get(['officer_profile_id', 'status'])
+                    ->groupBy('officer_profile_id');
+
+                $uploadsByAdmin = $divisionGalleries->groupBy('uploaded_by');
+                $articlesByAdmin = $divisionArticles->groupBy('author_id');
+
+                $teamMembers = $profiles->map(function ($m) use ($attByOfficer, $uploadsByAdmin, $articlesByAdmin) {
+                    $checklistCount = (int) (bool) $m->photo
+                        + (int) (bool) $m->class_name
+                        + (int) (bool) $m->hobby
+                        + (int) (bool) $m->responsibilities;
+                    $att = $attByOfficer->get($m->id, collect());
+                    $attTotal = $att->count();
+                    $attHadir = $att->where('status', 'hadir')->count();
+
+                    return [
+                        'id' => $m->id,
+                        'full_name' => $m->full_name,
+                        'position_title' => $m->position_title,
+                        'class_name' => $m->class_name,
+                        'photo' => $m->photo,
+                        'profile_complete' => $checklistCount,
+                        'uploads_count' => $m->admin_id ? $uploadsByAdmin->get($m->admin_id, collect())->count() : 0,
+                        'articles_count' => $m->admin_id ? $articlesByAdmin->get($m->admin_id, collect())->count() : 0,
+                        'attendance_hadir' => $attHadir,
+                        'attendance_total' => $attTotal,
+                        'attendance_rate' => $attTotal > 0 ? (int) round(($attHadir / $attTotal) * 100) : null,
+                    ];
+                })->values()->all();
+            } elseif (! $isKetuaBidang && $divisionId) {
+                $ketuaAdmin = Admin::where('division_id', $divisionId)
+                    ->where('role', 'ketua_bidang')
+                    ->where('is_active', true)
+                    ->first(['id', 'name', 'position_title']);
+                $ketuaProfile = $ketuaAdmin
+                    ? OfficerProfile::where('admin_id', $ketuaAdmin->id)->latest('id')->first(['full_name', 'position_title', 'class_name', 'photo'])
+                    : null;
+
+                if ($ketuaAdmin || $ketuaProfile) {
+                    $coordinator = [
+                        'full_name' => $ketuaProfile?->full_name ?? $ketuaAdmin?->name,
+                        'position_title' => $ketuaProfile?->position_title ?? $ketuaAdmin?->position_title ?? 'Ketua Seksi Bidang',
+                        'class_name' => $ketuaProfile?->class_name,
+                        'photo' => $ketuaProfile?->photo,
+                    ];
+                }
+            }
 
             return Inertia::render('admin/SekbidDashboard', [
                 'divisionName' => $admin->division?->name ?? $officerProfile?->division?->name ?? 'Seksi Bidang OSIS',
-                'isKetuaBidang' => $admin->role === 'ketua_bidang',
+                'isKetuaBidang' => $isKetuaBidang,
                 'officerProfile' => $officerProfile ? [
                     'full_name' => $officerProfile->full_name,
                     'position_title' => $officerProfile->position_title,
@@ -82,14 +202,26 @@ class DashboardController extends Controller
                     'total' => $divisionPrograms->count(),
                     'approved' => $divisionPrograms->where('is_public', true)->count(),
                     'pending' => $divisionPrograms->where('is_public', false)->count(),
+                    'avg_progress' => $divisionPrograms->count() > 0
+                        ? (int) round($divisionPrograms->avg('progress_percent'))
+                        : 0,
                 ],
-                'recentPrograms' => $divisionPrograms->take(5)->values(),
+                'recentPrograms' => $divisionPrograms->take(6)->values(),
                 'galleryStats' => [
                     'total' => $divisionGalleries->count(),
                     'approved' => $divisionGalleries->where('is_public', true)->count(),
                     'pending' => $divisionGalleries->where('is_public', false)->count(),
                 ],
-                'recentGalleries' => $divisionGalleries,
+                'recentGalleries' => ($isKetuaBidang ? $divisionGalleries : $myUploads)->take(6)->values(),
+                'articleStats' => [
+                    'total' => $divisionArticles->count(),
+                    'published' => $divisionArticles->where('status', 'published')->count(),
+                    'pending' => $divisionArticles->where('status', '!=', 'published')->count(),
+                ],
+                'recentArticles' => ($isKetuaBidang ? $divisionArticles : $myArticles)->take(5)->values(),
+                'personalStats' => $personalStats,
+                'teamMembers' => $teamMembers,
+                'coordinator' => $coordinator,
             ]);
         }
 
@@ -146,7 +278,11 @@ class DashboardController extends Controller
         $canViewSecretariat = $admin->isSuperAdmin() || $admin->can('secretariat.view');
 
         $recentActivities = $canViewLogs
-            ? ActivityLog::with('admin:id,name,role')->latest()->limit(8)->get()
+            ? ActivityLog::with('admin:id,name,role')
+                ->when(! $admin->canAccessBullying(), fn ($q) => $q->where('activity_type', 'not like', 'bullying.%'))
+                ->latest()
+                ->limit(8)
+                ->get()
             : collect();
 
         $pendingReports = $canViewSecretariat
